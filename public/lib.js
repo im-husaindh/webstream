@@ -1,0 +1,12 @@
+export function isValidId(id) {
+  if (typeof id !== 'string' || !/^\d{8}$/.test(id)) return false;
+  const steps = new Set(Array.from(id.slice(1), (digit, i) => digit - id[i]));
+  // One step size of 0, +1 or -1 means a repeated digit or a straight run.
+  return !(steps.size === 1 && Math.abs([...steps][0]) <= 1);
+}
+
+export function cleanMobile(mobile) {
+  if (typeof mobile !== 'string') return null;
+  const clean = mobile.replace(/[\s-]/g, '');
+  return /^\+?\d{7,15}$/.test(clean) ? clean : null;
+}

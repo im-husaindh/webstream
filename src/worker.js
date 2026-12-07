@@ -1,3 +1,5 @@
+import { isValidId, cleanMobile } from '../public/lib.js';
+
 const SILENCE_MS = 90_000;
 const LOGIN_WINDOW_MS = 900_000;
 const LOGIN_TRIES = 5;
@@ -87,6 +89,96 @@ async function login(request, env) {
   return json({ role: account.role, name: account.name }, 200, { 'Set-Cookie': cookie(request, token, 2_592_000) });
 }
 
+function checkFields({ name, mobile, role, enabled }) {
+  const clean = {};
+  if (name !== undefined) {
+    clean.name = typeof name === 'string' ? name.trim() : '';
+    if (!clean.name || clean.name.length > 80) throw new HttpError(400, 'Name must be 1 to 80 characters.');
+  }
+  if (mobile !== undefined) {
+    clean.mobile = cleanMobile(mobile);
+    if (!clean.mobile) throw new HttpError(400, 'Mobile number must be 7 to 15 digits.');
+  }
+  if (role !== undefined) {
+    if (role !== 'admin' && role !== 'audience') throw new HttpError(400, 'Role must be admin or audience.');
+    clean.role = role;
+  }
+  if (enabled !== undefined) {
+    if (typeof enabled !== 'boolean') throw new HttpError(400, 'Enabled must be true or false.');
+    clean.enabled = enabled ? 1 : 0;
+  }
+  return clean;
+}
+
+const BAD_ID = 'ID must be 8 digits, not a repeated digit or a straight run.';
+const ID_TAKEN = 'That ID is already taken.';
+const endSession = (env, id) => run(env, 'DELETE FROM session WHERE user_id = ?1', id);
+
+async function listPeople(env) {
+  const since = Date.now() - SILENCE_MS;
+  const { results } = await env.DB.prepare(`
+    SELECT id, name, mobile, role, enabled, last_seen FROM person
+    LEFT JOIN session ON session.user_id = person.id ORDER BY name`).all();
+  return results.map(({ last_seen, enabled, ...person }) => ({
+    ...person,
+    enabled: Boolean(enabled),
+    status: !enabled ? 'disabled' : last_seen >= since ? 'online' : 'offline',
+  }));
+}
+
+async function addPerson(request, env) {
+  const data = await body(request);
+  if (!isValidId(data.id)) throw new HttpError(400, BAD_ID);
+  if (data.id === env.ADMIN_ID) throw new HttpError(409, ID_TAKEN);
+  const { name, mobile, role } = checkFields({ name: data.name ?? '', mobile: data.mobile ?? '', role: data.role ?? '' });
+  const added = await run(env, `INSERT OR IGNORE INTO person (id, name, mobile, role, created_at)
+    VALUES (?1, ?2, ?3, ?4, ?5)`, data.id, name, mobile, role, Date.now());
+  if (!added.meta.changes) throw new HttpError(409, ID_TAKEN);
+  return json({ id: data.id }, 201);
+}
+
+async function updatePerson(request, env, user, id) {
+  const person = await one(env, 'SELECT * FROM person WHERE id = ?1', id);
+  if (!person) throw new HttpError(404, 'No such person.');
+  const data = await body(request);
+  const next = { ...person, ...checkFields(data), id: data.newId ?? id };
+  if (next.id !== id) {
+    if (!isValidId(next.id)) throw new HttpError(400, BAD_ID);
+    if (next.id === env.ADMIN_ID) throw new HttpError(409, ID_TAKEN);
+  }
+  if (id === user.id && (next.id !== id || next.role !== person.role || !next.enabled)) {
+    throw new HttpError(400, 'You cannot remove your own access.');
+  }
+  const updated = await run(env, `UPDATE OR IGNORE person SET id = ?1, name = ?2, mobile = ?3, role = ?4, enabled = ?5
+    WHERE id = ?6`, next.id, next.name, next.mobile, next.role, next.enabled, id);
+  if (!updated.meta.changes) throw new HttpError(409, ID_TAKEN);
+  if (next.id !== id || !next.enabled) await endSession(env, id);
+  return json({ id: next.id });
+}
+
+async function admin(request, env, user, path) {
+  const method = request.method;
+  const [resource, id, extra] = path.split('/');
+  if (extra === undefined && resource === 'people') {
+    if (!id && method === 'GET') return json(await listPeople(env));
+    if (!id && method === 'POST') return addPerson(request, env);
+    if (id && method === 'PATCH') return updatePerson(request, env, user, id);
+    if (id && method === 'DELETE') {
+      if (id === user.id) throw new HttpError(400, 'You cannot remove your own access.');
+      const removed = await run(env, 'DELETE FROM person WHERE id = ?1', id);
+      if (!removed.meta.changes) throw new HttpError(404, 'No such person.');
+      await endSession(env, id);
+      return json(null, 204);
+    }
+  }
+  if (extra === undefined && resource === 'session' && id && method === 'DELETE') {
+    if (id === env.ADMIN_ID && id !== user.id) throw new HttpError(404, 'No such person.');
+    await endSession(env, id);
+    return json(null, 204);
+  }
+  throw new HttpError(404, 'Not found.');
+}
+
 async function route(request, env) {
   const { pathname } = new URL(request.url);
   const method = request.method;
@@ -105,6 +197,10 @@ async function route(request, env) {
     return json(null, 204, { 'Set-Cookie': cookie(request, '', 0) });
   }
   if (method === 'GET' && pathname === '/api/state') return json({ role: user.role, name: user.name, live: null });
+  if (pathname.startsWith('/api/admin/')) {
+    if (user.role !== 'admin') throw new HttpError(403, 'Admins only.');
+    return admin(request, env, user, pathname.slice('/api/admin/'.length));
+  }
   throw new HttpError(404, 'Not found.');
 }
 
