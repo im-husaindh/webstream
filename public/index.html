@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>webStream</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <p id="blocked" hidden>Already open in another tab.</p>
+
+  <section id="login" hidden>
+    <form id="login-form">
+      <label for="login-id">Enter your ID</label>
+      <input id="login-id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required>
+      <button>Enter</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="viewer" hidden>
+    <header><h1 id="live-title">webStream</h1><button type="button" class="logout">Logout</button></header>
+    <div id="player"></div>
+    <p id="waiting">No live stream right now</p>
+    <button type="button" id="reload" hidden>Reload player</button>
+    <details>
+      <summary>Watch on TV</summary>
+      <ul>
+        <li>Apple devices: use AirPlay screen mirroring.</li>
+        <li>Android: use Smart View or "Cast screen".</li>
+        <li>Computer: in Chrome or Edge, open the menu and choose "Cast".</li>
+        <li>Smart TV: open this page in the TV's browser. Log out here first.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section id="admin" hidden>
+    <header><h1>Stream</h1><button type="button" class="logout">Logout</button></header>
+    <form id="channel-form" class="row">
+      <label>Channel <input name="channel" placeholder="@handle or channel link"></label>
+      <button>Save</button>
+    </form>
+    <form id="override-form" class="row">
+      <label>Override URL <input name="overrideUrl" placeholder="Video link, empty to clear"></label>
+      <button>Save</button>
+    </form>
+    <label class="check"><input type="checkbox" id="broadcasting"> Broadcasting</label>
+    <p id="stream-status" role="status"></p>
+    <p id="stream-error" class="error" role="alert"></p>
+    <details id="preview"><summary>Preview</summary><div id="preview-player"></div></details>
+
+    <h2 id="watching-count">Watching now (0)</h2>
+    <ul id="watching"></ul>
+
+    <h2>People</h2>
+    <div class="row">
+      <label>Search <input id="search" type="search"></label>
+      <button type="button" id="add">Add</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th data-key="name"><button type="button">Name</button></th>
+          <th data-key="id"><button type="button">ID</button></th>
+          <th data-key="mobile"><button type="button">Mobile</button></th>
+          <th data-key="role"><button type="button">Role</button></th>
+          <th data-key="status"><button type="button">Status</button></th>
+          <th>Actions</th>
+        </tr></thead>
+        <tbody id="people"></tbody>
+      </table>
+    </div>
+
+    <dialog id="person">
+      <form id="person-form">
+        <h2 id="person-heading"></h2>
+        <label>Name <input name="name" maxlength="80" required></label>
+        <label>ID (8 digits) <input name="id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required></label>
+        <label>Mobile <input name="mobile" type="tel" required></label>
+        <label>Role <select name="role"><option>audience</option><option>admin</option></select></label>
+        <label class="check" id="enabled-field"><input type="checkbox" name="enabled"> Enabled</label>
+        <p id="person-error" class="error" role="alert"></p>
+        <div class="row"><button>Save</button><button type="button" id="cancel">Cancel</button></div>
+      </form>
+    </dialog>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

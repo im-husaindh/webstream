@@ -10,3 +10,8 @@ export function cleanMobile(mobile) {
   const clean = mobile.replace(/[\s-]/g, '');
   return /^\+?\d{7,15}$/.test(clean) ? clean : null;
 }
+
+export function playerAction(shownId, liveId, reconnected) {
+  if (!liveId) return shownId ? 'remove' : 'keep';
+  return liveId !== shownId || reconnected ? 'load' : 'keep';
+}
