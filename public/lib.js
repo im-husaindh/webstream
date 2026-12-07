@@ -15,3 +15,12 @@ export function playerAction(shownId, liveId, reconnected) {
   if (!liveId) return shownId ? 'remove' : 'keep';
   return liveId !== shownId || reconnected ? 'load' : 'keep';
 }
+
+export function filterPeople(people, query) {
+  const q = query.trim().toLowerCase();
+  return people.filter((p) => [p.name, p.id, p.mobile].some((value) => value.toLowerCase().includes(q)));
+}
+
+export function sortPeople(people, key, dir) {
+  return [...people].sort((a, b) => dir * String(a[key]).localeCompare(String(b[key])));
+}
