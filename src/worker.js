@@ -234,6 +234,7 @@ async function listPeople(env) {
   return results.map(({ last_seen, enabled, ...person }) => ({
     ...person,
     enabled: Boolean(enabled),
+    signedIn: last_seen != null, // a silent session can still resume, so it can still be signed out
     status: !enabled ? 'disabled' : !(last_seen >= since) ? 'offline'
       : onAir && person.role === 'audience' ? 'watching' : 'online',
   }));

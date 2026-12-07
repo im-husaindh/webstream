@@ -14,15 +14,6 @@ label { display: flex; flex-direction: column; gap: .2rem; }
 #login-form { max-width: 18rem; margin: 20vh auto 0; display: flex; flex-direction: column; gap: .75rem; }
 #login-id { font-size: 1.5rem; letter-spacing: .2em; text-align: center; }
 iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; margin-bottom: .5rem; }
-/* Audience player: the frame is 100px taller at each end than the video. YouTube draws its title and
-   logo in those bands, and clip-path cuts them off. pointer-events backs up inert on older TVs. */
-#player { position: relative; overflow: hidden; }
-#player:not(:empty) { aspect-ratio: 16 / 9; margin-bottom: .5rem; }
-#player iframe { position: absolute; top: 50%; left: 50%; translate: -50% -50%; margin: 0; aspect-ratio: auto;
-  width: 100%; height: calc(100% + 200px); clip-path: inset(100px 0); pointer-events: none; }
-#player:fullscreen { aspect-ratio: auto; background: #000; }
-#player:fullscreen iframe { width: min(100vw, 100vh * 16 / 9); height: calc(min(100vh, 100vw * 9 / 16) + 200px); }
-#waiting { aspect-ratio: 16 / 9; display: grid; place-items: center; border: 1px dashed; }
 .error { color: #c0392b; margin: .25rem 0; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; white-space: nowrap; }
@@ -33,3 +24,71 @@ th[aria-sort=descending] button::after { content: " \25BC"; }
 td button { margin-right: .4rem; }
 dialog { width: min(24rem, 92vw); }
 dialog label { margin-bottom: .6rem; }
+
+/* Audience screen: a dark room around the picture, whatever the system theme. */
+body:has(#viewer:not([hidden])) { color-scheme: dark; background: #0b0b0d; color: #f2f2f3; max-width: none; }
+#viewer { width: min(100%, 72rem, (100dvh - 9rem) * 16 / 9); min-width: min(100%, 20rem); margin: 0 auto; }
+#viewer header { margin-bottom: .75rem; }
+#viewer h1 { margin: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewer .logout { background: none; border: 1px solid #ffffff3d; border-radius: 999px; color: inherit; padding-inline: 1.1rem; white-space: nowrap; cursor: pointer; }
+.tv { margin-top: 1rem; color: #b9b9c0; }
+.tv summary { cursor: pointer; min-height: 2.75rem; align-content: center; }
+
+.player { position: relative; width: 100%; aspect-ratio: 16 / 9; container-type: size; background: #000; border-radius: .75rem;
+  overflow: hidden; display: grid; place-items: center; color: #fff; user-select: none; -webkit-tap-highlight-color: transparent; }
+.player:focus-visible, .player :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+#preview-player { max-width: 40rem; margin-top: .5rem; }
+.stage { position: relative; width: 100%; width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden; }
+/* The embed is 100px taller than the picture at each end. Its own title and logo are drawn there and clipped off. */
+.stage iframe { position: absolute; left: 0; top: -100px; width: 100%; height: calc(100% + 200px); aspect-ratio: auto; margin: 0;
+  clip-path: inset(100px 0); pointer-events: none; }
+.surface, .cover { position: absolute; inset: 0; }
+.cover { display: grid; place-content: center; justify-items: center; text-align: center; padding: 1rem; pointer-events: none; }
+.cover > * { display: none; }
+.cover p { margin: 0; flex-direction: column; gap: .35rem; }
+.cover p strong { font-size: 1.2rem; font-weight: 600; }
+.cover p span { color: #b9b9c0; }
+[data-view=offline] .cover, [data-view=loading] .cover, [data-view=paused] .cover, [data-view=ended] .cover, [data-view=error] .cover { background: #000; }
+[data-view=offline] .offline, [data-view=ended] .ended, [data-view=error] .error-note { display: flex; }
+[data-view=loading] .spinner, [data-view=buffering] .spinner { display: block; }
+.spinner { width: 3rem; height: 3rem; border-radius: 50%; border: 3px solid #ffffff38; border-top-color: #fff; animation: spin .8s linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
+
+.player button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-width: 2.75rem; min-height: 2.75rem;
+  border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0 .5rem; }
+.player button:hover { background: #ffffff26; }
+.player svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.player svg .solid { fill: currentColor; stroke-width: 1; }
+.player .big-play { display: none; pointer-events: auto; width: 4.5rem; height: 4.5rem; background: #ffffff26; }
+.player .big-play svg { width: 2.25rem; height: 2.25rem; }
+.player[data-view=paused] .big-play { display: inline-flex; }
+
+.player .unmute { position: absolute; top: .75rem; left: .75rem; background: #fff; color: #111; font-weight: 600; padding: 0 1.1rem 0 .85rem;
+  box-shadow: 0 .25rem 1rem #0007; display: none; }
+.player .unmute:hover { background: #e7e7ea; }
+.player[data-muted=true]:is([data-view=playing], [data-view=buffering]) .unmute { display: inline-flex; }
+
+.controls { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: .25rem; padding: 2rem .5rem .5rem;
+  background: linear-gradient(transparent, #000c); opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
+.player.active .controls, [data-view=paused] .controls, [data-view=error] .controls, .controls:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+[data-view=offline] .controls, [data-view=loading] .controls { display: none; }
+[data-view=error] .controls > :not([data-act=reload], [data-act=fullscreen]) { visibility: hidden; }
+.controls .end { margin-left: auto; }
+.volume { width: 6rem; min-height: 0; padding: 0; accent-color: #fff; cursor: pointer; }
+@media (hover: none) { .volume { display: none; } }
+.player .live { font-size: .8rem; font-weight: 700; padding: 0 .75rem; }
+.live::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #ff3b30; }
+[data-view=paused] .live::before { background: #8a8a90; }
+.player .i-sound, [data-muted=false] .i-muted { display: none; }
+.player[data-muted=false] .i-sound { display: block; }
+[data-view=playing]:not(.active) .surface { cursor: none; }
+
+.player:fullscreen, .player.theater { border-radius: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.player.theater { position: fixed; inset: 0; height: 100dvh; z-index: 10; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } .controls { transition: none; } }
+@media (max-width: 40rem) {
+  .player .unmute { top: .5rem; left: .5rem; min-height: 2.25rem; font-size: .85rem; }
+  .cover p strong { font-size: 1rem; }
+  .cover p span { font-size: .85rem; }
+  .controls { padding-top: 1rem; }
+}

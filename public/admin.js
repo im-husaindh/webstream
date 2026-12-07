@@ -1,4 +1,5 @@
-import { api, makePlayer } from './app.js';
+import { api } from './app.js';
+import { mountPlayer } from './player.js';
 import { filterPeople, sortPeople } from './lib.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -8,6 +9,7 @@ let sort = { key: 'name', dir: 1 };
 let editing = null; // ID being edited, or null when adding
 let live = null;
 let previewId = null;
+let preview = null;
 
 function element(tag, text, onClick) {
   const node = document.createElement(tag);
@@ -23,7 +25,8 @@ function renderPreview() {
   const wanted = $('#preview').open ? live : null;
   if ((wanted?.videoId ?? null) === previewId) return;
   previewId = wanted?.videoId ?? null;
-  $('#preview-player').replaceChildren(...(wanted ? [makePlayer(wanted)] : []));
+  preview ??= mountPlayer($('#preview-player'));
+  preview.load(wanted);
 }
 
 function renderStream(stream) {
@@ -61,9 +64,9 @@ function renderPeople() {
         if (confirm(`Delete ${person.name} (${person.id})?`)) act('DELETE', `/api/admin/people/${person.id}`);
       }),
     );
-    if (person.status === 'online' || person.status === 'watching') {
-      actions.append(element('button', 'Disconnect', () => act('DELETE', `/api/admin/session/${person.id}`)));
-    }
+    const signOut = element('button', 'Sign out', () => act('DELETE', `/api/admin/session/${person.id}`));
+    signOut.disabled = !person.signedIn;
+    actions.append(signOut);
     row.append(actions);
     return row;
   });

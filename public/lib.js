@@ -24,3 +24,31 @@ export function filterPeople(people, query) {
 export function sortPeople(people, key, dir) {
   return [...people].sort((a, b) => dir * String(a[key]).localeCompare(String(b[key])));
 }
+
+// Messages from the embedded player (JSON strings). Returns only the fields our controls use.
+export function readPlayerMessage(data) {
+  let message;
+  try {
+    message = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (message?.event === 'onStateChange') return { state: message.info };
+  if (message?.event === 'onError') return { failed: true };
+  const info = message?.info;
+  if (!info || typeof info !== 'object') return null;
+  const change = {};
+  if (typeof info.playerState === 'number') change.state = info.playerState;
+  if (typeof info.muted === 'boolean') change.muted = info.muted;
+  if (typeof info.volume === 'number') change.volume = info.volume;
+  return Object.keys(change).length ? change : null;
+}
+
+// state: -1 not started, 0 ended, 1 playing, 2 paused, 3 buffering.
+export function playerView(state, revealed, failed = false) {
+  if (failed) return 'error';
+  if (state === 0) return 'ended';
+  if (state === 2) return 'paused';
+  if (!revealed) return 'loading';
+  return state === 3 ? 'buffering' : 'playing';
+}

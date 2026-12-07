@@ -20,21 +20,17 @@
   </section>
 
   <section id="viewer" hidden>
-    <header><h1 id="live-title">webStream</h1><button type="button" class="logout">Logout</button></header>
-    <div id="player"></div>
-    <p id="waiting">No live stream right now</p>
-    <div id="controls" class="row" hidden>
-      <button type="button" id="sound">Turn sound on</button>
-      <button type="button" id="fullscreen">Full screen</button>
-      <button type="button" id="reload">Reload player</button>
-    </div>
-    <details>
+    <header><h1 id="live-title">webStream</h1><button type="button" class="logout">Sign out</button></header>
+
+    <div id="viewer-player"></div>
+
+    <details class="tv">
       <summary>Watch on TV</summary>
       <ul>
         <li>Apple devices: use AirPlay screen mirroring.</li>
         <li>Android: use Smart View or "Cast screen".</li>
         <li>Computer: in Chrome or Edge, open the menu and choose "Cast".</li>
-        <li>Smart TV: open this page in the TV's browser. Log out here first.</li>
+        <li>Smart TV: open this page in the TV's browser. Sign out here first.</li>
       </ul>
     </details>
   </section>
@@ -89,6 +85,28 @@
       </form>
     </dialog>
   </section>
+
+  <template id="player-template">
+  <div class="player" data-view="offline" data-muted="true" tabindex="0" aria-label="Live video">
+    <div class="stage"></div>
+    <div class="surface"></div>
+    <div class="cover" aria-live="polite">
+      <span class="spinner" role="img" aria-label="Loading"></span>
+      <p class="offline"><strong>No live stream right now</strong><span>It will start here by itself.</span></p>
+      <p class="ended"><strong>The stream has ended</strong><span>The next one will start here by itself.</span></p>
+      <p class="error-note"><strong>This stream cannot be played right now</strong><span>Try reload, or wait. The page keeps checking.</span></p>
+      <button type="button" class="big-play" data-act="play" aria-label="Play"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+    </div>
+    <button type="button" class="unmute" data-act="mute"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4 9v6h3.5l5 4.5v-15l-5 4.5z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>Tap for sound</button>
+    <div class="controls">
+      <button type="button" data-act="mute" aria-label="Turn sound on"><svg class="i-muted" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4 9v6h3.5l5 4.5v-15l-5 4.5z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg><svg class="i-sound" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4 9v6h3.5l5 4.5v-15l-5 4.5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <input type="range" class="volume" min="0" max="100" step="5" aria-label="Volume">
+      <button type="button" class="live" data-act="live" title="Jump to live">LIVE</button>
+      <button type="button" class="end" data-act="reload" aria-label="Reload player" title="Reload player"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4.5h-4.5"/></svg></button>
+      <button type="button" data-act="fullscreen" aria-label="Full screen" title="Full screen"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+  </div>
+  </template>
 
   <script type="module" src="app.js"></script>
 </body>

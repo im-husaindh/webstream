@@ -116,3 +116,14 @@ test('status follows check-ins', async (t) => {
   await patch(SAM, { enabled: false });
   assert.equal((await find(SAM)).status, 'disabled');
 });
+
+test('signedIn stays true for a silent session until an admin signs the person out', async (t) => {
+  const { env, admin, sam, del, find } = await setup(t);
+  t.mock.timers.setTime(Date.now() + 91_000);
+  await state(env, admin);
+  assert.equal((await find(SAM)).status, 'offline');
+  assert.equal((await find(SAM)).signedIn, true);
+  assert.equal((await del(`session/${SAM}`)).status, 204);
+  assert.equal((await find(SAM)).signedIn, false);
+  assert.equal((await state(env, sam)).status, 401);
+});

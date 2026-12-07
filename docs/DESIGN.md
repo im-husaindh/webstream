@@ -137,7 +137,7 @@ LOGIN                    VIEWER
 |                  |     | +---------------------+ |
 +------------------+     |  or "No live stream     |
                          |      right now"         |
-                         | [Sound][Full][Reload]   |
+                         | controls on the picture |
                          +-------------------------+
 
 ADMIN
@@ -165,7 +165,7 @@ ADMIN
   - **Search:** one box that filters as you type on name, ID or mobile.
   - **Sort:** click any column header; click again to reverse. Default is name, A to Z.
   - **Add / Edit:** a form for name, ID, mobile, role and enabled. Errors (ID taken, bad number) show on the form.
-  - **Delete:** asks for confirmation first. Force-disconnect appears for people who are online.
+  - **Delete:** asks for confirmation first. **Sign out** is on every row and is active when the person is signed in, even if their page is currently silent. They can sign in again; disable them to keep them out.
   - Plain HTML table and `<dialog>`, no grid library. Search and sort run in the browser, which is comfortable up to a few thousand people; there are no pages.
   - On narrow screens the table scrolls sideways.
 - Stream: set the channel, paste a specific video URL to override detection, turn broadcasting on or off, preview.
@@ -179,7 +179,10 @@ Deleting or disabling a person, or changing their ID, ends their session; a view
 **Devices.** One responsive page, no separate mobile app. Current versions of Chrome, Edge, Safari and Firefox on Windows, macOS, Android, iPhone and iPad.
 - The player keeps a 16:9 shape, fills the width, and works in portrait, landscape and full screen (`playsinline` so iPhone does not force full screen).
 - The login field opens the number keypad. Buttons are large enough to tap.
-- Browsers often block autoplay with sound, so the stream starts muted and the viewer taps for sound.
+- Browsers often block autoplay with sound, so the stream starts muted with a **Tap for sound** button on the picture.
+- The audience screen and the admin preview use the same player. There is no play/pause control: a live stream just plays. A play button appears only if the browser or a media key stopped it.
+- The player has its own controls on the picture (mute, volume on devices with a mouse, **LIVE** to load the stream again at the newest moment, reload, full screen). They fade after 3 seconds; move the mouse or tap to bring them back. Keys: M, F.
+- Loading, paused, ended and error states cover the picture with our own screen. On iPhone, full screen fills the browser window.
 - The screen is kept awake while the player is showing (Screen Wake Lock, where supported).
 
 **Getting it on a TV**
