@@ -1,6 +1,7 @@
 import { playerAction } from './lib.js';
 
 const CHECK_IN_MS = 30_000;
+const PLAYER_ORIGIN = 'https://www.youtube-nocookie.com';
 const $ = (selector) => document.querySelector(selector);
 
 let timer = null;
@@ -8,6 +9,7 @@ let admin = null;
 let shown = null; // { videoId, title } currently in the viewer's player
 let wasOffline = false;
 let wakeLock = null;
+let soundOn = false;
 
 export async function api(method, path, body) {
   const response = await fetch(path, {
@@ -28,8 +30,30 @@ export function makePlayer({ videoId, title }) {
   frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture; remote-playback';
   frame.allowFullscreen = true;
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&mute=1&playsinline=1&rel=0`;
+  frame.src = `${PLAYER_ORIGIN}/embed/${encodeURIComponent(videoId)}?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1`;
   return frame;
+}
+
+// The audience cannot touch the YouTube player (no links, menus or hover), so our buttons drive it.
+function loadViewerPlayer() {
+  const frames = [];
+  if (shown) {
+    const frame = makePlayer(shown);
+    frame.inert = true;
+    frame.src += '&controls=0';
+    frames.push(frame);
+  }
+  $('#player').replaceChildren(...frames);
+  setSound(false); // a new player always starts muted
+}
+
+function command(func) {
+  $('#player iframe')?.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), PLAYER_ORIGIN);
+}
+
+function setSound(on) {
+  soundOn = on;
+  $('#sound').textContent = on ? 'Mute' : 'Turn sound on';
 }
 
 function show(id) {
@@ -46,9 +70,9 @@ function updatePlayer(live) {
   wasOffline = false;
   if (action === 'keep') return;
   shown = action === 'load' ? live : null;
-  $('#player').replaceChildren(...(shown ? [makePlayer(shown)] : []));
+  loadViewerPlayer();
   $('#waiting').hidden = Boolean(shown);
-  $('#reload').hidden = !shown;
+  $('#controls').hidden = !shown;
   $('#live-title').textContent = shown?.title ?? 'webStream';
   if (shown) keepAwake();
   else wakeLock?.release().catch(() => {});
@@ -96,7 +120,15 @@ function start() {
       location.reload();
     });
   }
-  $('#reload').addEventListener('click', () => $('#player').replaceChildren(makePlayer(shown)));
+  $('#reload').addEventListener('click', loadViewerPlayer);
+  $('#sound').addEventListener('click', () => {
+    command(soundOn ? 'mute' : 'unMute');
+    command('playVideo'); // also starts it if the browser blocked autoplay
+    setSound(!soundOn);
+  });
+  // iPhone cannot make a page element full screen; there, turning the phone sideways is the way.
+  $('#fullscreen').hidden = !$('#player').requestFullscreen;
+  $('#fullscreen').addEventListener('click', () => $('#player').requestFullscreen().catch(() => {}));
   addEventListener('offline', () => { wasOffline = true; });
   addEventListener('online', () => { if (timer) checkIn(); });
   document.addEventListener('visibilitychange', () => {

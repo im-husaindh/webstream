@@ -14,6 +14,14 @@ label { display: flex; flex-direction: column; gap: .2rem; }
 #login-form { max-width: 18rem; margin: 20vh auto 0; display: flex; flex-direction: column; gap: .75rem; }
 #login-id { font-size: 1.5rem; letter-spacing: .2em; text-align: center; }
 iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; margin-bottom: .5rem; }
+/* Audience player: the frame is 100px taller at each end than the video. YouTube draws its title and
+   logo in those bands, and clip-path cuts them off. pointer-events backs up inert on older TVs. */
+#player { position: relative; overflow: hidden; }
+#player:not(:empty) { aspect-ratio: 16 / 9; margin-bottom: .5rem; }
+#player iframe { position: absolute; top: 50%; left: 50%; translate: -50% -50%; margin: 0; aspect-ratio: auto;
+  width: 100%; height: calc(100% + 200px); clip-path: inset(100px 0); pointer-events: none; }
+#player:fullscreen { aspect-ratio: auto; background: #000; }
+#player:fullscreen iframe { width: min(100vw, 100vh * 16 / 9); height: calc(min(100vh, 100vw * 9 / 16) + 200px); }
 #waiting { aspect-ratio: 16 / 9; display: grid; place-items: center; border: 1px dashed; }
 .error { color: #c0392b; margin: .25rem 0; }
 .scroll { overflow-x: auto; }

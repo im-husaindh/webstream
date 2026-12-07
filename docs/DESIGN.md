@@ -20,7 +20,9 @@ A small web app that shows the current YouTube live stream of a chosen channel t
 
 Right-click blockers, DevTools detectors and obfuscation only slow down a casual user. We will not build them.
 
-**Policy note.** YouTube's embedded-player rules forbid overlays in front of the player and blocking its standard features and links. A click-blocking overlay breaks this outright. Sandboxing the iframe to stop pop-ups is also arguably against it. Treat this as a risk you accept for a small private audience, or drop the sandbox and allow click-through. See [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) and [Developer Policies](https://developers.google.com/youtube/terms/developer-policies).
+**Branding is hidden on the audience screen (added after approval).** The player cannot be clicked or hovered, YouTube's controls are off, and the frame's top and bottom bands, where YouTube draws its title and logo, are cut from view. The page has its own Sound and Full screen buttons. What can still show: adverts, an error screen, a watermark that is part of the picture, a pause icon and shading for a few seconds at start, and anything on a TV using YouTube's own casting. DevTools still shows the source.
+
+**Policy risk.** This breaks YouTube's embedded-player rules, which forbid hiding the branding and blocking the player's features. YouTube can revoke the API key or stop the embed. Removing the `#player` rules in `public/style.css` and the `inert` and `controls=0` lines in `public/app.js` restores the standard player. See [Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) and [Developer Policies](https://developers.google.com/youtube/terms/developer-policies).
 
 If the source really must stay secret, YouTube cannot be the source. That means sending your own encoder (for example OBS) to a video service with signed playback links, which is a different project.
 
@@ -48,7 +50,7 @@ If the source really must stay secret, YouTube cannot be the source. That means 
 
 | Option | Hides source | Allowed by YouTube | Cost / footprint | Verdict |
 |---|---|---|---|---|
-| A. Official embed in a sandboxed iframe | Click-through only | Grey area (see §2) | Zero | **Recommended** |
+| A. Official embed in a sandboxed iframe, branding clipped | Branding and click-through | No (see §2) | Zero | **Recommended** |
 | B. Embed with transparent overlay and custom controls | Click-through only | No | Low | Rejected |
 | C. Server pulls the stream and re-serves it | Yes | No | High bandwidth, needs a paid server, YouTube often blocks datacenter IPs | Rejected |
 
@@ -135,7 +137,7 @@ LOGIN                    VIEWER
 |                  |     | +---------------------+ |
 +------------------+     |  or "No live stream     |
                          |      right now"         |
-                         | [ Reload ] [ TV help ]  |
+                         | [Sound][Full][Reload]   |
                          +-------------------------+
 
 ADMIN
@@ -311,7 +313,7 @@ npx wrangler deploy
 6. With no stream on air, viewers see the waiting message, and the player appears when one starts.
 7. Audience requests to `/api/admin/*` are refused.
 8. The sixth wrong ID within 15 minutes gets 429.
-9. Clicking the player's title or logo does not open YouTube.
+9. The audience player shows no YouTube title, logo or controls while playing, and cannot be clicked through to YouTube.
 10. The same code runs locally and on Cloudflare.
 11. When a live ends and a new one starts, open audience pages switch to it without a reload, including when an override URL was set.
 12. The login and viewer screens are usable on a phone, tablet and computer, in portrait and landscape, and the stream can be mirrored or cast to a TV.
