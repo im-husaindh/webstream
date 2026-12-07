@@ -1,6 +1,6 @@
 # webStream: Design Document
 
-**Status:** Draft for review. No code has been written.
+**Status:** Built. Live detection against the real YouTube API is not yet verified; see README.md.
 **Date:** 2026-12-07
 
 ---

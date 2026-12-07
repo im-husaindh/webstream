@@ -3,7 +3,7 @@
 [hidden] { display: none !important; }
 body { margin: 0 auto; max-width: 60rem; padding: 1rem; }
 header, .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
-header { justify-content: space-between; align-items: center; }
+header { flex-wrap: nowrap; justify-content: space-between; align-items: center; }
 h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; margin-top: 1.5rem; }
 input, select, button { font: inherit; min-height: 2.75rem; padding: .4rem .7rem; }
