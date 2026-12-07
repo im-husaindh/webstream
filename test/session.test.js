@@ -131,3 +131,12 @@ test('cross-site and non-JSON writes are refused', async () => {
   assert.equal((await login(env, OWNER, { origin: '' })).status, 403);
   assert.equal((await login(env, OWNER, { type: 'text/plain' })).status, 415);
 });
+
+test('IPv6 guesses are limited by /64, not by full address', async (t) => {
+  const env = await setup(t);
+  const addresses = ['2001:db8:0:1::1', '2001:db8:0:1::2', '2001:0db8:0000:0001:aaaa:bbbb:cccc:dddd',
+    '2001:db8:0:1:ffff::', '2001:db8:0:1::5'];
+  for (const ip of addresses) assert.equal((await login(env, '66612345', { ip })).status, 401);
+  assert.equal((await login(env, '66612345', { ip: '2001:db8:0:1::99' })).status, 429);
+  assert.equal((await login(env, ID, { ip: '2001:db8:0:2::1' })).status, 200);
+});

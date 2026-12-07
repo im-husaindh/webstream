@@ -61,10 +61,18 @@ async function currentUser(request, env) {
   return { ...account, tokenHash };
 }
 
+// One IPv6 user controls a whole /64, so the login limit counts that prefix, not the full address.
+function limitKey(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.split('::').map((part) => (part ? part.split(':') : []));
+  const groups = tail ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail] : head;
+  return groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':');
+}
+
 async function login(request, env) {
   const { id } = await body(request);
   const now = Date.now();
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  const ip = limitKey(request.headers.get('CF-Connecting-IP') ?? 'local');
   // Count the try before checking the ID, so parallel guesses cannot slip past the limit.
   const { failures } = await one(env, `
     INSERT INTO login_attempt (ip, failures, window_start) VALUES (?1, 1, ?2)

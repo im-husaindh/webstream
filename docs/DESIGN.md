@@ -261,7 +261,7 @@ login_attempt (ip TEXT PRIMARY KEY, failures INTEGER NOT NULL, window_start INTE
 
 | Threat | Control |
 |---|---|
-| Guessing IDs | 5 failures per IP per 15 minutes, same error for unknown and disabled IDs, obvious IDs refused |
+| Guessing IDs | 5 failures per IP (IPv6: per /64) per 15 minutes, same error for unknown and disabled IDs, obvious IDs refused |
 | Shared or leaked ID | One active instance; an admin can disable it or change it |
 | Stolen cookie | `HttpOnly`, `Secure`, token hashed at rest, ends on logout, delete or ID change |
 | Cross-site requests | `SameSite=Strict` plus `Origin` check |
