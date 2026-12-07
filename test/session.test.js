@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, call, addPerson, OWNER } from './helpers.js';
+
+const ID = '40917263';
+const login = (env, id = ID, opts = {}) => call(env, 'POST', '/api/login', { body: { id }, ...opts });
+const state = (env, cookie) => call(env, 'GET', '/api/state', { cookie });
+async function setup(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000_000 });
+  const env = makeEnv();
+  await addPerson(env, { id: ID, name: 'Sam' });
+  return env;
+}
+const wait = (t, ms) => t.mock.timers.setTime(Date.now() + ms);
+
+test('valid ID signs in with a safe cookie and no raw token stored', async (t) => {
+  const env = await setup(t);
+  const r = await login(env);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data, { role: 'audience', name: 'Sam' });
+  assert.match(r.setCookie, /HttpOnly/);
+  assert.match(r.setCookie, /SameSite=Strict/);
+  const row = await env.DB.prepare('SELECT token_hash FROM session').first();
+  assert.notEqual(row.token_hash, r.cookie.split('=')[1]);
+});
+
+test('owner signs in as admin without a person row', async () => {
+  const r = await login(makeEnv(), OWNER);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.role, 'admin');
+});
+
+test('unknown and disabled IDs look the same', async (t) => {
+  const env = await setup(t);
+  await addPerson(env, { id: '55512345', enabled: 0 });
+  const a = await login(env, '66612345');
+  const b = await login(env, '55512345');
+  assert.equal(a.status, 401);
+  assert.equal(b.status, 401);
+  assert.deepEqual(a.data, b.data);
+});
+
+test('second device is refused; same device is accepted', async (t) => {
+  const env = await setup(t);
+  const first = await login(env);
+  const second = await login(env);
+  assert.equal(second.status, 409);
+  assert.equal(second.data.error, 'This ID is already in use.');
+  assert.equal((await login(env, ID, { cookie: first.cookie })).status, 200);
+});
+
+test('simultaneous logins: exactly one wins', async (t) => {
+  const env = await setup(t);
+  const results = await Promise.all([login(env), login(env)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+});
+
+test('after 91 s of silence another device takes over', async (t) => {
+  const env = await setup(t);
+  const first = await login(env);
+  wait(t, 91_000);
+  assert.equal((await login(env)).status, 200);
+  assert.equal((await state(env, first.cookie)).status, 401);
+});
+
+test('silence alone does not log out', async (t) => {
+  const env = await setup(t);
+  const first = await login(env);
+  wait(t, 91_000);
+  const r = await state(env, first.cookie);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data, { role: 'audience', name: 'Sam', live: null });
+});
+
+test('logout frees the ID', async (t) => {
+  const env = await setup(t);
+  const first = await login(env);
+  assert.equal((await call(env, 'POST', '/api/logout', { cookie: first.cookie })).status, 204);
+  assert.equal((await login(env)).status, 200);
+});
+
+test('disabled or deleted person loses the session', async (t) => {
+  const env = await setup(t);
+  const first = await login(env);
+  await env.DB.prepare('UPDATE person SET enabled = 0').run();
+  assert.equal((await state(env, first.cookie)).status, 401);
+  await env.DB.prepare('UPDATE person SET enabled = 1').run();
+  const again = await login(env);
+  await env.DB.prepare('DELETE FROM person').run();
+  assert.equal((await state(env, again.cookie)).status, 401);
+});
+
+test('sixth wrong try from one IP is blocked for 15 minutes', async (t) => {
+  const env = await setup(t);
+  for (let i = 0; i < 5; i++) assert.equal((await login(env, '66612345')).status, 401);
+  const blocked = await login(env);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.data.error, 'Too many tries. Wait 15 minutes.');
+  assert.equal((await login(env, OWNER, { ip: '2.2.2.2' })).status, 200);
+  wait(t, 900_001);
+  assert.equal((await login(env)).status, 200);
+});
+
+test('successful logins do not use up the limit', async (t) => {
+  const env = await setup(t);
+  let { cookie } = await login(env);
+  for (let i = 0; i < 10; i++) {
+    const r = await login(env, ID, { cookie });
+    assert.equal(r.status, 200);
+    cookie = r.cookie;
+  }
+});
+
+test('parallel guessing cannot pass the limit', async (t) => {
+  const env = await setup(t);
+  const results = await Promise.all(Array.from({ length: 20 }, () => login(env, '66612345')));
+  assert.equal(results.filter((r) => r.status === 401).length, 5);
+  assert.equal(results.filter((r) => r.status === 429).length, 15);
+});
+
+test('bad bodies are 400 and a numeric id is refused', async () => {
+  const env = makeEnv();
+  for (const raw of ['{', 'null', '[]'])
+    assert.equal((await call(env, 'POST', '/api/login', { raw })).status, 400);
+  assert.equal((await call(env, 'POST', '/api/login', { body: { id: Number(OWNER) } })).status, 401);
+});
+
+test('cross-site and non-JSON writes are refused', async () => {
+  const env = makeEnv();
+  assert.equal((await login(env, OWNER, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await login(env, OWNER, { origin: '' })).status, 403);
+  assert.equal((await login(env, OWNER, { type: 'text/plain' })).status, 415);
+});
