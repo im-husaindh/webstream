@@ -36,3 +36,29 @@ export async function addPerson(env, { id, name = 'A', mobile = '+911234567', ro
   await env.DB.prepare('INSERT INTO person (id, name, mobile, role, enabled, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
     .bind(id, name, mobile, role, enabled, Date.now()).run();
 }
+
+// Fake YouTube Data API. Mutate the returned object to change what it reports.
+export function fakeYouTube(t, { liveId = null, videos = {} } = {}) {
+  const fake = { liveId, videos, error: false, channels: 0, playlistItems: 0, videoCalls: 0 };
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const url = new URL(input);
+    if (fake.error) return Response.json({ error: { message: 'quotaExceeded' } }, { status: 403 });
+    if (url.pathname.endsWith('/channels')) {
+      fake.channels++;
+      if (url.searchParams.get('forHandle') === '@nobody') return Response.json({ items: [] });
+      return Response.json({ items: [{ snippet: { title: 'C' }, contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] });
+    }
+    if (url.pathname.endsWith('/playlistItems')) {
+      fake.playlistItems++;
+      return Response.json({ items: fake.liveId ? [{ contentDetails: { videoId: fake.liveId } }] : [] });
+    }
+    fake.videoCalls++;
+    const items = url.searchParams.get('id').split(',').flatMap((id) => {
+      const v = fake.videos[id] ?? (id === fake.liveId ? { live: 'live' } : null);
+      return v ? [{ id, snippet: { title: `title ${id}`, liveBroadcastContent: v.live },
+        status: { embeddable: v.embeddable ?? true }, liveStreamingDetails: {} }] : [];
+    });
+    return Response.json({ items });
+  });
+  return fake;
+}

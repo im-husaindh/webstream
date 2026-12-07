@@ -1,8 +1,10 @@
 import { isValidId, cleanMobile } from '../public/lib.js';
+import { parseChannel, parseVideoId, lookupChannel, findLive, checkVideo } from './youtube.js';
 
 const SILENCE_MS = 90_000;
 const LOGIN_WINDOW_MS = 900_000;
 const LOGIN_TRIES = 5;
+const LIVE_CACHE_MS = 30_000;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -114,7 +116,109 @@ const BAD_ID = 'ID must be 8 digits, not a repeated digit or a straight run.';
 const ID_TAKEN = 'That ID is already taken.';
 const endSession = (env, id) => run(env, 'DELETE FROM session WHERE user_id = ?1', id);
 
+const readConfig = (env) => one(env, 'SELECT * FROM config WHERE id = 1');
+const liveOf = (config) => config.live_video_id ? { videoId: config.live_video_id, title: config.live_title } : null;
+
+async function refreshLive(env, config, startedAt) {
+  const key = env.YOUTUBE_API_KEY;
+  const override = config.override_video_id;
+  let live = null;
+  let error = null;
+  try {
+    const video = override ? await checkVideo(override, key) : null;
+    if (video?.status === 'upcoming') {
+      live = null;
+    } else if (video?.status === 'live' && video.embeddable) {
+      live = { videoId: override, title: video.title };
+    } else {
+      if (override) {
+        await run(env, 'UPDATE config SET override_video_id = NULL WHERE override_video_id = ?1', override);
+      }
+      if (config.uploads) live = await findLive(config.uploads, key);
+    }
+  } catch (e) {
+    error = e.message;
+  }
+  // checked_at no longer matches if an admin changed the settings meanwhile, so a stale result is dropped.
+  if (error) await run(env, 'UPDATE config SET last_error = ?1 WHERE checked_at = ?2', error, startedAt);
+  else {
+    await run(env, 'UPDATE config SET live_video_id = ?1, live_title = ?2, last_error = NULL WHERE checked_at = ?3',
+      live?.videoId ?? null, live?.title ?? null, startedAt);
+  }
+}
+
+async function getConfig(env) {
+  const now = Date.now();
+  // Only the request that wins this update calls YouTube.
+  const won = await run(env, 'UPDATE config SET checked_at = ?1 WHERE id = 1 AND checked_at <= ?2', now, now - LIVE_CACHE_MS);
+  if (won.meta.changes) {
+    const config = await readConfig(env);
+    if (config.uploads || config.override_video_id) await refreshLive(env, config, now);
+  }
+  return readConfig(env);
+}
+
+async function streamSettings(env) {
+  const config = await getConfig(env);
+  return json({
+    channel: config.channel,
+    overrideVideoId: config.override_video_id,
+    broadcasting: Boolean(config.broadcasting),
+    live: liveOf(config),
+    lastError: config.last_error,
+  });
+}
+
+async function youtube(call) {
+  try {
+    return await call;
+  } catch (e) {
+    throw new HttpError(502, `YouTube: ${e.message}`);
+  }
+}
+
+async function saveStream(request, env) {
+  const { channel, overrideUrl, broadcasting } = await body(request);
+  const changes = {};
+  if (broadcasting !== undefined) {
+    if (typeof broadcasting !== 'boolean') throw new HttpError(400, 'Broadcasting must be true or false.');
+    changes.broadcasting = broadcasting ? 1 : 0;
+  }
+  if (channel !== undefined) {
+    if (channel === '') Object.assign(changes, { channel: null, uploads: null });
+    else {
+      const parsed = parseChannel(channel);
+      if (!parsed) throw new HttpError(400, 'Paste the channel @handle or channel link.');
+      const found = await youtube(lookupChannel(parsed, env.YOUTUBE_API_KEY));
+      if (!found) throw new HttpError(400, 'Channel not found.');
+      Object.assign(changes, { channel: found.label, uploads: found.uploads });
+    }
+  }
+  if (overrideUrl !== undefined) {
+    if (overrideUrl === '') changes.override_video_id = null;
+    else {
+      const videoId = parseVideoId(overrideUrl);
+      if (!videoId) throw new HttpError(400, 'Paste a YouTube video link.');
+      const video = await youtube(checkVideo(videoId, env.YOUTUBE_API_KEY));
+      if (video.status === 'ended') throw new HttpError(400, 'That video is not live or scheduled.');
+      if (!video.embeddable) throw new HttpError(400, 'That video does not allow embedding.');
+      changes.override_video_id = videoId;
+    }
+  }
+  if ('uploads' in changes || 'override_video_id' in changes) {
+    Object.assign(changes, { checked_at: 0, live_video_id: null, live_title: null, last_error: null });
+  }
+  const columns = Object.keys(changes); // fixed names set above, never from the request
+  if (columns.length) {
+    await run(env, `UPDATE config SET ${columns.map((c, i) => `${c} = ?${i + 1}`).join(', ')} WHERE id = 1`,
+      ...Object.values(changes));
+  }
+  return streamSettings(env);
+}
+
 async function listPeople(env) {
+  const config = await getConfig(env);
+  const onAir = Boolean(config.broadcasting && config.live_video_id);
   const since = Date.now() - SILENCE_MS;
   const { results } = await env.DB.prepare(`
     SELECT id, name, mobile, role, enabled, last_seen FROM person
@@ -122,7 +226,8 @@ async function listPeople(env) {
   return results.map(({ last_seen, enabled, ...person }) => ({
     ...person,
     enabled: Boolean(enabled),
-    status: !enabled ? 'disabled' : last_seen >= since ? 'online' : 'offline',
+    status: !enabled ? 'disabled' : !(last_seen >= since) ? 'offline'
+      : onAir && person.role === 'audience' ? 'watching' : 'online',
   }));
 }
 
@@ -159,6 +264,8 @@ async function updatePerson(request, env, user, id) {
 async function admin(request, env, user, path) {
   const method = request.method;
   const [resource, id, extra] = path.split('/');
+  if (path === 'stream' && method === 'GET') return streamSettings(env);
+  if (path === 'stream' && method === 'PUT') return saveStream(request, env);
   if (extra === undefined && resource === 'people') {
     if (!id && method === 'GET') return json(await listPeople(env));
     if (!id && method === 'POST') return addPerson(request, env);
@@ -196,7 +303,11 @@ async function route(request, env) {
     await run(env, 'DELETE FROM session WHERE token_hash = ?1', user.tokenHash);
     return json(null, 204, { 'Set-Cookie': cookie(request, '', 0) });
   }
-  if (method === 'GET' && pathname === '/api/state') return json({ role: user.role, name: user.name, live: null });
+  if (method === 'GET' && pathname === '/api/state') {
+    const config = await getConfig(env);
+    const live = user.role === 'admin' || config.broadcasting ? liveOf(config) : null;
+    return json({ role: user.role, name: user.name, live });
+  }
   if (pathname.startsWith('/api/admin/')) {
     if (user.role !== 'admin') throw new HttpError(403, 'Admins only.');
     return admin(request, env, user, pathname.slice('/api/admin/'.length));
