@@ -71,7 +71,7 @@ function renderPeople() {
     });
     const signOut = element('button', 'Sign out', () => act('DELETE', `/api/admin/session/${person.id}`));
     signOut.disabled = !person.signedIn;
-    actions.append(resetPassword, signOut);
+    actions.append(...(person.role === 'admin' ? [resetPassword] : []), signOut); // only admins have a password
     row.append(actions);
     return row;
   });

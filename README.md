@@ -109,7 +109,7 @@ The Docker image starts the app with `CLIENT_IP_HEADER=X-Forwarded-For`, so the 
 1. Sign in with your `ADMIN_ID` (the owner admin).
 2. Save the channel's `@handle` or link under **Channel**.
 3. Add people. Each needs a name, an 8-digit ITS ID and a mobile number.
-4. Share the page address and each person's ITS ID with them. Their first password is their ITS ID; the app offers a new one at first sign-in and they can skip it. **Reset password** in the People table sets it back.
+4. Share the page address and each person's ITS ID with them. Viewers sign in with their ITS ID alone. Admins are asked for a password after typing their ITS ID: their first one is their ITS ID, the app offers a new one at first sign-in and they can skip it. **Reset password** on an admin row sets it back.
 
 If the owner forgets their password, remove it and sign in with the `ADMIN_ID` again:
 

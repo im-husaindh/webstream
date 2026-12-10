@@ -18,7 +18,7 @@ export async function api(method, path, body) {
     body: body && JSON.stringify(body),
   });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok) throw Object.assign(new Error(data?.error ?? 'Something went wrong.'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(data?.error ?? 'Something went wrong.'), { status: response.status, data });
   return data;
 }
 
@@ -100,7 +100,12 @@ function start() {
       try {
         await api('POST', '/api/login', credentials);
       } catch (error) {
-        // 409 only comes after the password was right: ask, then send the same sign-in again with the answer.
+        if (error.data?.needsPassword) { // an admin: the password box is only shown now
+          $('#admin-password').hidden = false;
+          $('#login-password').focus();
+          return void ($('#login-error').textContent = 'Enter your password.');
+        }
+        // 409 only comes after the sign-in details were accepted: ask, then send the same sign-in again with the answer.
         if (error.status !== 409 || !confirm('This ITS ID is signed in on another device. Sign it out there and continue here?')) throw error;
         await api('POST', '/api/login', { ...credentials, takeOver: true });
       }
@@ -116,6 +121,10 @@ function start() {
       location.reload();
     });
   }
+  $('#login-id').addEventListener('input', () => { // a different ITS ID: hide the password box again
+    $('#admin-password').hidden = true;
+    $('#login-password').value = '';
+  });
   $('#password-form').addEventListener('submit', savePassword);
   $('#password-cancel').addEventListener('click', () => {
     changing = false;

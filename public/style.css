@@ -14,6 +14,7 @@ label { display: flex; flex-direction: column; gap: .2rem; }
 #login-form, #password-form { max-width: 18rem; margin: 12vh auto 0; display: flex; flex-direction: column; gap: .75rem; }
 .hint { font-size: .9rem; opacity: .75; margin: 0; }
 .open-password { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; opacity: .8; }
+#admin-password { display: flex; flex-direction: column; gap: .75rem; }
 #login-id { font-size: 1.5rem; letter-spacing: .2em; text-align: center; }
 iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; margin-bottom: .5rem; }
 .error { color: #c0392b; margin: .25rem 0; }
@@ -34,7 +35,7 @@ body:has(#viewer:not([hidden])) { color-scheme: dark; background: #0b0b0d; color
 #viewer header .row { gap: .4rem; margin-left: auto; align-items: center; justify-content: flex-end; }
 #viewer h1 { margin: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #viewer-id { font-size: .9rem; color: #b9b9c0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#viewer .logout, #viewer .open-password { text-decoration: none; opacity: 1; background: none; border: 1px solid #ffffff3d; border-radius: 999px; color: inherit; padding-inline: .8rem; min-height: 2.5rem; font-size: .9rem; white-space: nowrap; cursor: pointer; }
+#viewer .logout { text-decoration: none; opacity: 1; background: none; border: 1px solid #ffffff3d; border-radius: 999px; color: inherit; padding-inline: .8rem; min-height: 2.5rem; font-size: .9rem; white-space: nowrap; cursor: pointer; }
 
 .player { position: relative; width: 100%; aspect-ratio: 16 / 9; container-type: size; background: #000; border-radius: .75rem;
   overflow: hidden; display: grid; place-items: center; color: #fff; user-select: none; -webkit-tap-highlight-color: transparent; }

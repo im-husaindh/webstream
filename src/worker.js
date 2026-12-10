@@ -8,9 +8,10 @@ const LOGIN_TRIES = 5;
 const LIVE_CACHE_MS = 30_000;
 
 class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, extra = {}) {
     super(message);
     this.status = status;
+    this.extra = extra;
   }
 }
 
@@ -60,7 +61,7 @@ async function currentUser(request, env) {
   }
   await run(env, 'UPDATE session SET last_seen = ?1 WHERE token_hash = ?2', Date.now(), tokenHash);
   const chosen = await one(env, 'SELECT 1 AS yes FROM credential WHERE user_id = ?1', account.id);
-  return { ...account, tokenHash, defaultPassword: !chosen };
+  return { ...account, tokenHash, defaultPassword: account.role === 'admin' && !chosen };
 }
 
 // No credential row means the person is still on the default password, their ITS ID. They may keep it.
@@ -110,7 +111,7 @@ async function countTry(env, ip) {
   if (failures > LOGIN_TRIES) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
 }
 
-const forgiveTry = (env, ip) => run(env, 'UPDATE login_attempt SET failures = failures - 1 WHERE ip = ?1', ip);
+const forgiveTry = (env, ip, tries = 1) => run(env, 'UPDATE login_attempt SET failures = MAX(failures - ?2, 0) WHERE ip = ?1', ip, tries);
 
 async function login(request, env) {
   const { id, password, takeOver } = await body(request);
@@ -120,9 +121,16 @@ async function login(request, env) {
 
   const account = typeof id === 'string' ? await findAccount(env, id) : null;
   // The same answer for an unknown ITS ID, a disabled person and a wrong password.
-  const checked = account ? await checkPassword(env, id, password) : await checkPassword(env, '', password);
+  // Only admins have a password. A viewer is let in by the ITS ID alone. An admin who sent none is asked for it, which
+  // does tell the sign-in screen that this ITS ID is an admin's; the try is counted, so guessing IDs this way is limited.
+  if (account?.role === 'admin' && (password === undefined || password === null || password === '')) {
+    throw new HttpError(401, 'Enter your password.', { needsPassword: true });
+  }
+  const checked = !account ? await checkPassword(env, '', password)
+    : account.role === 'admin' ? await checkPassword(env, id, password)
+    : { ok: true, defaultPassword: false };
   if (!account || !checked.ok) throw new HttpError(401, 'ITS ID or password is wrong.');
-  await forgiveTry(env, ip);
+  await forgiveTry(env, ip, account.role === 'admin' ? 2 : 1); // an admin's first request, asking for the password, was counted too
 
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const oldHash = await cookieHash(request);
@@ -138,6 +146,7 @@ async function login(request, env) {
 }
 
 async function changePassword(request, env, user) {
+  if (user.role !== 'admin') throw new HttpError(403, 'Only admins have passwords.');
   const { current, next } = await body(request);
   const ip = clientIp(request, env);
   await countTry(env, ip);
@@ -317,7 +326,8 @@ async function updatePerson(request, env, user, id) {
   const updated = await run(env, `UPDATE OR IGNORE person SET id = ?1, name = ?2, mobile = ?3, role = ?4, enabled = ?5
     WHERE id = ?6`, next.id, next.name, next.mobile, next.role, next.enabled, id);
   if (!updated.meta.changes) throw new HttpError(409, ID_TAKEN);
-  if (next.id !== id) await run(env, 'DELETE FROM credential WHERE user_id = ?1', id); // the default password follows the ITS ID
+  // A new ITS ID or a new role starts again on the default password, the ITS ID.
+  if (next.id !== id || next.role !== person.role) await run(env, 'DELETE FROM credential WHERE user_id = ?1', id);
   if (next.id !== id || !next.enabled) await endSession(env, id);
   return json({ id: next.id });
 }
@@ -342,7 +352,9 @@ async function admin(request, env, user, path) {
   }
   if (extra === 'reset-password' && resource === 'people' && id && method === 'POST') {
     if (id === user.id) throw new HttpError(400, 'Use Change password for your own account.');
-    if (!await one(env, 'SELECT 1 AS yes FROM person WHERE id = ?1', id)) throw new HttpError(404, 'No such person.');
+    const target = await one(env, 'SELECT role FROM person WHERE id = ?1', id);
+    if (!target) throw new HttpError(404, 'No such person.');
+    if (target.role !== 'admin') throw new HttpError(400, 'Only admins have passwords.');
     await run(env, 'DELETE FROM credential WHERE user_id = ?1', id);
     await endSession(env, id);
     return json(null, 204);
@@ -390,7 +402,7 @@ export default {
     try {
       return await route(request, env);
     } catch (error) {
-      if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      if (error instanceof HttpError) return json({ error: error.message, ...error.extra }, error.status);
       console.error(error.message);
       return json({ error: 'Something went wrong.' }, 500);
     }

@@ -14,9 +14,11 @@
     <form id="login-form">
       <label for="login-id">Enter your ITS ID</label>
       <input id="login-id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="username" required>
-      <label for="login-password">Password</label>
-      <input id="login-password" type="password" maxlength="128" autocomplete="current-password" required>
-      <p class="hint">First time? Your password is your ITS ID. You can change it after signing in.</p>
+      <div id="admin-password" hidden>
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" maxlength="128" autocomplete="current-password">
+        <p class="hint">An admin's first password is their ITS ID. You can change it after signing in.</p>
+      </div>
       <button>Enter</button>
       <p id="login-error" class="error" role="alert"></p>
     </form>
@@ -36,7 +38,7 @@
   </section>
 
   <section id="viewer" hidden>
-    <header><h1 id="live-title">webStream</h1><span class="row"><span id="viewer-id"></span><button type="button" class="open-password">Change password</button><button type="button" class="logout">Sign out</button></span></header>
+    <header><h1 id="live-title">webStream</h1><span class="row"><span id="viewer-id"></span><button type="button" class="logout">Sign out</button></span></header>
 
     <div id="viewer-player"></div>
   </section>
