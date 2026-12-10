@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEnv, call, addPerson, OWNER } from './helpers.js';
+import { makeEnv, call, addPerson, OWNER, PASSWORD } from './helpers.js';
 import { isValidId, cleanMobile } from '../public/lib.js';
 
 const ADMIN = '58203914';
 const SAM = '40917263';
-const login = (env, id) => call(env, 'POST', '/api/login', { body: { id } });
+const login = (env, id) => call(env, 'POST', '/api/login', { body: { id, password: PASSWORD } });
 const people = (env, cookie) => call(env, 'GET', '/api/admin/people', { cookie });
 const state = (env, cookie) => call(env, 'GET', '/api/state', { cookie });
 
 async function setup(t) {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000_000 });
-  const env = makeEnv();
+  const env = await makeEnv();
   await addPerson(env, { id: ADMIN, name: 'Priya', role: 'admin' });
   await addPerson(env, { id: SAM, name: 'Sam', mobile: '+919876543210' });
   const admin = (await login(env, ADMIN)).cookie;
@@ -39,7 +39,7 @@ test('add a leading-zero ID and sign in with it', async (t) => {
   const { env, add, find } = await setup(t);
   assert.equal((await add({ id: '00417263', mobile: '+91 98765-43210' })).status, 201);
   assert.equal((await find('00417263')).mobile, '+919876543210');
-  assert.equal((await login(env, '00417263')).status, 200);
+  assert.equal((await call(env, 'POST', '/api/login', { body: { id: '00417263', password: '00417263' } })).status, 200);
 });
 
 test('invalid additions are refused', async (t) => {

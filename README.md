@@ -24,6 +24,8 @@ Edit `.dev.vars`: set `ADMIN_ID` to your own random 8 digits (the example value 
 npm run db:local
 ```
 
+After updating an existing install, run `npm run db:local` again (on Cloudflare: `npx wrangler d1 execute webstream --remote --file=schema.sql`); it only adds the new password table.
+
 ```
 npm run dev
 ```
@@ -83,7 +85,13 @@ Funnel must be enabled once in your Tailscale admin console. The app reads each 
 1. Sign in with your `ADMIN_ID` (the owner admin).
 2. Save the channel's `@handle` or link under **Channel**.
 3. Add people. Each needs a name, an 8-digit ITS ID and a mobile number.
-4. Share the page address and each person's ITS ID with them.
+4. Share the page address and each person's ITS ID with them. Their first password is their ITS ID; the app offers a new one at first sign-in and they can skip it. **Reset password** in the People table sets it back.
+
+If the owner forgets their password, remove it and sign in with the `ADMIN_ID` again:
+
+```
+npx wrangler d1 execute webstream --local --command "DELETE FROM credential WHERE user_id = 'YOUR_ADMIN_ID'"
+```
 
 If a live stream is not picked up (unlisted streams never are), paste its link under **Override URL**.
 

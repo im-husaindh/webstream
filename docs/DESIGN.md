@@ -95,6 +95,10 @@ webStream/
 ## 6. Access and sessions
 
 ### 6.1 ITS IDs and roles
+- **Passwords.** Signing in needs the ITS ID and a password. A person's first password is their ITS ID (no password row exists yet). Changing it is optional: after signing in on the default password they are offered "Choose your own password?" once per browser session and can press **Skip for now**; everything works either way. They can change it later from the Change password button, and may even choose their ITS ID again on purpose.
+- Chosen passwords are 8 to 128 characters and differ from the old one. They are stored only as a PBKDF2-SHA256 hash (100,000 rounds, the most Cloudflare Workers allow) with a random 16-byte salt per password; the round count is stored with each hash so it can be raised later. Checks use constant-time comparison and Unicode normalisation (NFKC).
+- A wrong ITS ID, a disabled person and a wrong password all give the same answer, and every path does one hash, so neither the message nor the response time says which ITS IDs exist. Wrong passwords count toward the sign-in limit, and so do wrong current passwords when changing one.
+- Any signed-in person can change their password. An admin can **reset** a person's password: it goes back to their ITS ID, they are signed out, and are offered a new password again at next sign-in. Changing a person's ITS ID or deleting them also drops their password. Admins cannot reset their own; the owner (the `ADMIN_ID` secret) is not in the list and chooses a password the same way. If the owner forgets it, delete their row: `npx wrangler d1 execute webstream --local --command "DELETE FROM credential WHERE user_id = 'THE_OWNER_ID'"` (add `--remote` for Cloudflare).
 - Every person has one 8-digit ITS ID, **defined by an admin** when the person is added. It must be unique and is stored as text so leading zeros survive.
 - Obvious ITS IDs are refused: one repeated digit (`11111111`) and straight runs (`12345678`, `87654321`).
 - A person is either `admin` or `audience`. There can be any number of admins, and any admin can manage everyone, including other admins.
@@ -236,7 +240,9 @@ All bodies are JSON. State-changing requests must send `Content-Type: applicatio
 
 | Method and path | Who | Purpose | Notable responses |
 |---|---|---|---|
-| `POST /api/login` `{id}` | anyone | Start a session, returns role | 401 bad ITS ID, 409 in use, 429 too many tries |
+| `POST /api/login` `{id, password}` | anyone | Start a session, returns role and `defaultPassword` | 401 ITS ID or password wrong, 409 in use, 429 too many tries |
+| `POST /api/password` `{current, next}` | signed in | Choose a password | 204, 400 weak or same, 401 current wrong, 429 |
+| `POST /api/admin/people/:id/reset-password` | admin | Back to the ITS ID, sign the person out | 204, 400 yourself, 404 |
 | `POST /api/logout` | signed in | End session | 204 |
 | `GET /api/state` | signed in | Check-in and current stream: `{role, live: {videoId, title} \| null}` | 401 session ended |
 | `GET /api/admin/people` | admin | List with mobile, role and status | |
@@ -266,7 +272,8 @@ login_attempt (ip TEXT PRIMARY KEY, failures INTEGER NOT NULL, window_start INTE
 
 | Threat | Control |
 |---|---|
-| Guessing ITS IDs | 5 failures per IP (IPv6: per /64) per 15 minutes, same error for unknown and disabled ITS IDs, obvious ITS IDs refused |
+| Guessing ITS IDs or passwords | 5 failures per IP (IPv6: per /64) per 15 minutes, same error for unknown ITS IDs, disabled people and wrong passwords, obvious ITS IDs refused |
+| Stolen database | Only salted PBKDF2 hashes are stored; people who have not yet chosen a password have none stored, which is the weak spot below |
 | Shared or leaked ITS ID | One active instance; an admin can disable it or change it |
 | Stolen cookie | `HttpOnly`, `Secure`, token hashed at rest, ends on logout, delete or ITS ID change |
 | Cross-site requests | `SameSite=Strict` plus `Origin` check |
@@ -276,7 +283,7 @@ login_attempt (ip TEXT PRIMARY KEY, failures INTEGER NOT NULL, window_start INTE
 
 **Personal data:** mobile numbers are stored readable. Collect them with the person's consent, and delete people who no longer need access; deleting removes their number.
 
-**Accepted risk:** an 8-digit ITS ID is a single weak factor, including for admins, and hand-picked ITS IDs (birthdays, phone numbers) are easier to guess than random ones. Every extra admin ITS ID is another way in. Per-IP limits slow one attacker but not a distributed one. ITS IDs are stored readable so admins can look them up and re-share them. If this matters later, add a password for admins only.
+**Accepted risk:** a person who keeps the default password is protected only by their ITS ID, so anyone who knows it can sign in as them (and can change the password to lock them out). Skipping is allowed by design. Admins should hand out ITS IDs only to the person and reset a password if an account looks taken over. Per-IP limits slow one attacker but not a distributed one. ITS IDs are stored readable so admins can look them up. No pepper and no per-account lockout (a lockout would let anyone lock a victim out); add a secret pepper if the database could leak without the secrets.
 
 ## 12. Running and hosting
 
@@ -315,7 +322,8 @@ npx wrangler deploy
 5. Turning broadcasting off removes the player for the audience.
 6. With no stream on air, viewers see the waiting message, and the player appears when one starts.
 7. Audience requests to `/api/admin/*` are refused.
-8. The sixth wrong ITS ID within 15 minutes gets 429.
+8. The sixth wrong ITS ID or password within 15 minutes gets 429.
+8a. A person on the default password can use everything, is offered a change once and can skip it; after a change they sign in with the new password. An admin reset puts them back on the default.
 9. The audience player shows no YouTube title, logo or controls while playing, and cannot be clicked through to YouTube.
 10. The same code runs locally and on Cloudflare.
 11. When a live ends and a new one starts, open audience pages switch to it without a reload, including when an override URL was set.

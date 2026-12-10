@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEnv, call, addPerson, fakeYouTube, OWNER } from './helpers.js';
+import { makeEnv, call, addPerson, fakeYouTube, OWNER, PASSWORD } from './helpers.js';
 
 const A = 'aaaaaaaaaaa';
 const B = 'bbbbbbbbbbb';
@@ -8,11 +8,11 @@ const O = 'ooooooooooo';
 const SAM = '40917263';
 const url = (id) => `https://youtu.be/${id}`;
 const live = (id) => ({ videoId: id, title: `title ${id}` });
-const login = (env, id) => call(env, 'POST', '/api/login', { body: { id } });
+const login = (env, id) => call(env, 'POST', '/api/login', { body: { id, password: PASSWORD } });
 
 async function setup(t, { channel = '@NASA', liveId = A, videos } = {}) {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000_000 });
-  const env = makeEnv();
+  const env = await makeEnv();
   const yt = fakeYouTube(t, { liveId, videos });
   await addPerson(env, { id: SAM });
   const admin = (await login(env, OWNER)).cookie;

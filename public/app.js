@@ -9,6 +9,7 @@ let admin = null;
 let shown = null; // { videoId, title } currently in the viewer's player
 let wasOffline = false;
 let player = null;
+let changing = false; // the change-password screen is open: keep it up when a check-in comes back
 
 export async function api(method, path, body) {
   const response = await fetch(path, {
@@ -22,7 +23,7 @@ export async function api(method, path, body) {
 }
 
 function show(id) {
-  for (const section of ['blocked', 'login', 'viewer', 'admin']) $(`#${section}`).hidden = section !== id;
+  for (const section of ['blocked', 'login', 'password', 'viewer', 'admin']) $(`#${section}`).hidden = section !== id;
 }
 
 function updatePlayer(live) {
@@ -49,15 +50,44 @@ async function checkIn() {
     return; // network trouble: keep what is on screen and try again
   }
   timer ??= setInterval(checkIn, CHECK_IN_MS);
+  if (state.defaultPassword && !changing && !sessionStorage.getItem('skipPassword')) return openPassword(true);
   if (state.role === 'admin') {
-    show('admin');
+    if (!changing) show('admin');
     admin ??= import('./admin.js').then((module) => module.start());
     (await admin).update(state);
   } else {
-    show('viewer');
+    if (!changing) show('viewer');
     $('#viewer-id').textContent = `ITS ID ${state.id}`;
     updatePlayer(state.live);
   }
+}
+
+function openPassword(offered) {
+  if (!changing) {
+    changing = true;
+    $('#password-form').reset();
+    $('#password-error').textContent = '';
+    $('#password-form').elements.current.focus();
+  }
+  $('#password-heading').textContent = offered ? 'Choose your own password?' : 'Change password';
+  $('#password-note').textContent = offered ? 'Your password is your ITS ID right now. You can keep it, or choose your own.' : '';
+  $('#password-cancel').textContent = offered ? 'Skip for now' : 'Cancel';
+  show('password');
+}
+
+async function savePassword(event) {
+  event.preventDefault();
+  const { current, next, again } = event.target.elements;
+  const error = $('#password-error');
+  error.textContent = '';
+  if (next.value !== again.value) return void (error.textContent = 'The two new passwords do not match.');
+  try {
+    await api('POST', '/api/password', { current: current.value, next: next.value });
+  } catch (failure) {
+    return void (error.textContent = failure.message);
+  }
+  changing = false;
+  await checkIn();
 }
 
 function start() {
@@ -66,7 +96,7 @@ function start() {
     event.preventDefault();
     $('#login-error').textContent = '';
     try {
-      await api('POST', '/api/login', { id: $('#login-id').value });
+      await api('POST', '/api/login', { id: $('#login-id').value, password: $('#login-password').value });
       await checkIn();
     } catch (error) {
       $('#login-error').textContent = error.message;
@@ -75,9 +105,17 @@ function start() {
   for (const button of document.querySelectorAll('.logout')) {
     button.addEventListener('click', async () => {
       await api('POST', '/api/logout').catch(() => {});
+      sessionStorage.removeItem('skipPassword');
       location.reload();
     });
   }
+  $('#password-form').addEventListener('submit', savePassword);
+  $('#password-cancel').addEventListener('click', () => {
+    changing = false;
+    sessionStorage.setItem('skipPassword', '1'); // asked once per browser session, not on every refresh
+    checkIn();
+  });
+  for (const button of document.querySelectorAll('.open-password')) button.addEventListener('click', () => openPassword(false));
   addEventListener('offline', () => { wasOffline = true; });
   addEventListener('online', () => { if (timer) checkIn(); });
   document.addEventListener('visibilitychange', () => {

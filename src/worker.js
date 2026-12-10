@@ -1,5 +1,6 @@
 import { isValidId, cleanMobile } from '../public/lib.js';
 import { parseChannel, parseVideoId, lookupChannel, findLive, checkVideo } from './youtube.js';
+import { hashPassword, verifyPassword, same, MIN_LENGTH, MAX_LENGTH } from './password.js';
 
 const SILENCE_MS = 90_000;
 const LOGIN_WINDOW_MS = 900_000;
@@ -58,7 +59,28 @@ async function currentUser(request, env) {
     return null;
   }
   await run(env, 'UPDATE session SET last_seen = ?1 WHERE token_hash = ?2', Date.now(), tokenHash);
-  return { ...account, tokenHash };
+  const chosen = await one(env, 'SELECT 1 AS yes FROM credential WHERE user_id = ?1', account.id);
+  return { ...account, tokenHash, defaultPassword: !chosen };
+}
+
+// No credential row means the person is still on the default password, their ITS ID. They may keep it.
+async function checkPassword(env, id, password) {
+  const usable = typeof password === 'string' && password.length <= 256;
+  const row = usable && await one(env, 'SELECT pw_hash FROM credential WHERE user_id = ?1', id);
+  // Every path does one hash, so the time taken does not say whether an account exists or has a custom password.
+  if (!row) {
+    await hashPassword(usable ? password : '');
+    return { ok: usable && same(password, id), defaultPassword: true };
+  }
+  return { ok: await verifyPassword(password, row.pw_hash), defaultPassword: false };
+}
+
+function passwordProblem(next, current) {
+  if (typeof next !== 'string' || next.length < MIN_LENGTH || next.length > MAX_LENGTH) {
+    return `Password must be ${MIN_LENGTH} to ${MAX_LENGTH} characters.`;
+  }
+  if (next === current) return 'Choose a password different from the current one.';
+  return null;
 }
 
 // One IPv6 user controls a whole /64, so the login limit counts that prefix, not the full address.
@@ -69,11 +91,12 @@ function limitKey(ip) {
   return groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':');
 }
 
-async function login(request, env) {
-  const { id } = await body(request);
+const clientIp = (request) => limitKey(
+  request.headers.get('CF-Connecting-IP') ?? request.headers.get('X-Forwarded-For')?.split(',')[0].trim() ?? 'local');
+
+// Count the try before checking the password, so parallel guesses cannot slip past the limit.
+async function countTry(env, ip) {
   const now = Date.now();
-  const ip = limitKey(request.headers.get('CF-Connecting-IP') ?? request.headers.get('X-Forwarded-For')?.split(',')[0].trim() ?? 'local');
-  // Count the try before checking the ID, so parallel guesses cannot slip past the limit.
   const { failures } = await one(env, `
     INSERT INTO login_attempt (ip, failures, window_start) VALUES (?1, 1, ?2)
     ON CONFLICT(ip) DO UPDATE SET
@@ -81,10 +104,21 @@ async function login(request, env) {
       window_start = CASE WHEN window_start < ?3 THEN ?2 ELSE window_start END
     RETURNING failures`, ip, now, now - LOGIN_WINDOW_MS);
   if (failures > LOGIN_TRIES) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
+}
+
+const forgiveTry = (env, ip) => run(env, 'UPDATE login_attempt SET failures = failures - 1 WHERE ip = ?1', ip);
+
+async function login(request, env) {
+  const { id, password } = await body(request);
+  const now = Date.now();
+  const ip = clientIp(request);
+  await countTry(env, ip);
 
   const account = typeof id === 'string' ? await findAccount(env, id) : null;
-  if (!account) throw new HttpError(401, 'That ITS ID is not recognised.');
-  await run(env, 'UPDATE login_attempt SET failures = failures - 1 WHERE ip = ?1', ip);
+  // The same answer for an unknown ITS ID, a disabled person and a wrong password.
+  const checked = account ? await checkPassword(env, id, password) : await checkPassword(env, '', password);
+  if (!account || !checked.ok) throw new HttpError(401, 'ITS ID or password is wrong.');
+  await forgiveTry(env, ip);
 
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const oldHash = await cookieHash(request);
@@ -96,7 +130,20 @@ async function login(request, env) {
   if (!claimed.meta.changes) throw new HttpError(409, 'This ITS ID is already in use.');
   if (oldHash) await run(env, 'DELETE FROM session WHERE token_hash = ?1', oldHash);
 
-  return json({ role: account.role, name: account.name }, 200, { 'Set-Cookie': cookie(request, token, 2_592_000) });
+  return json({ role: account.role, name: account.name, defaultPassword: checked.defaultPassword }, 200, { 'Set-Cookie': cookie(request, token, 2_592_000) });
+}
+
+async function changePassword(request, env, user) {
+  const { current, next } = await body(request);
+  const ip = clientIp(request);
+  await countTry(env, ip);
+  if (!(await checkPassword(env, user.id, current)).ok) throw new HttpError(401, 'Current password is wrong.');
+  await forgiveTry(env, ip);
+  const problem = passwordProblem(next, current);
+  if (problem) throw new HttpError(400, problem);
+  await run(env, `INSERT INTO credential (user_id, pw_hash) VALUES (?1, ?2)
+    ON CONFLICT(user_id) DO UPDATE SET pw_hash = ?2`, user.id, await hashPassword(next));
+  return json(null, 204);
 }
 
 function checkFields({ name, mobile, role, enabled }) {
@@ -266,6 +313,7 @@ async function updatePerson(request, env, user, id) {
   const updated = await run(env, `UPDATE OR IGNORE person SET id = ?1, name = ?2, mobile = ?3, role = ?4, enabled = ?5
     WHERE id = ?6`, next.id, next.name, next.mobile, next.role, next.enabled, id);
   if (!updated.meta.changes) throw new HttpError(409, ID_TAKEN);
+  if (next.id !== id) await run(env, 'DELETE FROM credential WHERE user_id = ?1', id); // the default password follows the ITS ID
   if (next.id !== id || !next.enabled) await endSession(env, id);
   return json({ id: next.id });
 }
@@ -283,9 +331,17 @@ async function admin(request, env, user, path) {
       if (id === user.id) throw new HttpError(400, 'You cannot remove your own access.');
       const removed = await run(env, 'DELETE FROM person WHERE id = ?1', id);
       if (!removed.meta.changes) throw new HttpError(404, 'No such person.');
+      await run(env, 'DELETE FROM credential WHERE user_id = ?1', id);
       await endSession(env, id);
       return json(null, 204);
     }
+  }
+  if (extra === 'reset-password' && resource === 'people' && id && method === 'POST') {
+    if (id === user.id) throw new HttpError(400, 'Use Change password for your own account.');
+    if (!await one(env, 'SELECT 1 AS yes FROM person WHERE id = ?1', id)) throw new HttpError(404, 'No such person.');
+    await run(env, 'DELETE FROM credential WHERE user_id = ?1', id);
+    await endSession(env, id);
+    return json(null, 204);
   }
   if (extra === undefined && resource === 'session' && id && method === 'DELETE') {
     if (id === env.ADMIN_ID && id !== user.id) throw new HttpError(404, 'No such person.');
@@ -315,8 +371,9 @@ async function route(request, env) {
   if (method === 'GET' && pathname === '/api/state') {
     const config = await getConfig(env);
     const live = user.role === 'admin' || config.broadcasting ? liveOf(config) : null;
-    return json({ role: user.role, name: user.name, id: user.id, live });
+    return json({ role: user.role, name: user.name, id: user.id, defaultPassword: user.defaultPassword, live });
   }
+  if (method === 'POST' && pathname === '/api/password') return changePassword(request, env, user);
   if (pathname.startsWith('/api/admin/')) {
     if (user.role !== 'admin') throw new HttpError(403, 'Admins only.');
     return admin(request, env, user, pathname.slice('/api/admin/'.length));

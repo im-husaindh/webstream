@@ -1,6 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
+import { hashPassword } from '../src/password.js';
+
+// Test people have already chosen this password. Pass defaultPassword to addPerson for one who has not.
+export const PASSWORD = 'correct horse 1';
+const CHOSEN = await hashPassword(PASSWORD);
 
 export function makeD1() {
   const db = new DatabaseSync(':memory:');
@@ -15,7 +20,11 @@ export function makeD1() {
 }
 
 export const OWNER = '90317264';
-export const makeEnv = () => ({ DB: makeD1(), ADMIN_ID: OWNER, YOUTUBE_API_KEY: 'k' });
+export async function makeEnv() {
+  const env = { DB: makeD1(), ADMIN_ID: OWNER, YOUTUBE_API_KEY: 'k' };
+  await env.DB.prepare('INSERT INTO credential (user_id, pw_hash) VALUES (?1, ?2)').bind(OWNER, CHOSEN).run();
+  return env;
+}
 
 export async function call(env, method, path, { body, raw, cookie, ip = '1.1.1.1', ipHeader = 'CF-Connecting-IP', origin = 'http://localhost', type = 'application/json' } = {}) {
   const headers = { [ipHeader]: ip };
@@ -32,9 +41,10 @@ export async function call(env, method, path, { body, raw, cookie, ip = '1.1.1.1
   return { status: response.status, data: text ? JSON.parse(text) : null, setCookie, cookie: setCookie.split(';')[0] };
 }
 
-export async function addPerson(env, { id, name = 'A', mobile = '+911234567', role = 'audience', enabled = 1 }) {
+export async function addPerson(env, { id, name = 'A', mobile = '+911234567', role = 'audience', enabled = 1, defaultPassword = false }) {
   await env.DB.prepare('INSERT INTO person (id, name, mobile, role, enabled, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
     .bind(id, name, mobile, role, enabled, Date.now()).run();
+  if (!defaultPassword) await env.DB.prepare('INSERT INTO credential (user_id, pw_hash) VALUES (?1, ?2)').bind(id, CHOSEN).run();
 }
 
 // Fake YouTube Data API. Mutate the returned object to change what it reports.

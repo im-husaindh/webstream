@@ -10,3 +10,4 @@ CREATE TABLE IF NOT EXISTS config (
   checked_at INTEGER NOT NULL DEFAULT 0, last_error TEXT);
 INSERT OR IGNORE INTO config (id) VALUES (1);
 CREATE TABLE IF NOT EXISTS login_attempt (ip TEXT PRIMARY KEY, failures INTEGER NOT NULL, window_start INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS credential (user_id TEXT PRIMARY KEY, pw_hash TEXT NOT NULL); -- no row means the password is still the default, the ITS ID

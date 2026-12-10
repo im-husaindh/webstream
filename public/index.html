@@ -13,9 +13,25 @@
   <section id="login" hidden>
     <form id="login-form">
       <label for="login-id">Enter your ITS ID</label>
-      <input id="login-id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required>
+      <input id="login-id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="username" required>
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" maxlength="128" autocomplete="current-password" required>
+      <p class="hint">First time? Your password is your ITS ID. You can change it after signing in.</p>
       <button>Enter</button>
       <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="password" hidden>
+    <form id="password-form">
+      <h2 id="password-heading">Change password</h2>
+      <p id="password-note" class="hint"></p>
+      <label>Current password <input name="current" type="password" maxlength="128" autocomplete="current-password" required></label>
+      <label>New password <input name="next" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+      <label>New password again <input name="again" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+      <p class="hint">At least 8 characters.</p>
+      <p id="password-error" class="error" role="alert"></p>
+      <div class="row"><button>Change password</button><button type="button" id="password-cancel">Cancel</button><button type="button" class="logout">Sign out</button></div>
     </form>
   </section>
 
@@ -23,10 +39,11 @@
     <header><h1 id="live-title">webStream</h1><span id="viewer-id"></span><button type="button" class="logout">Sign out</button></header>
 
     <div id="viewer-player"></div>
+    <button type="button" class="open-password">Change password</button>
   </section>
 
   <section id="admin" hidden>
-    <header><h1>Stream</h1><button type="button" class="logout">Logout</button></header>
+    <header><h1>Stream</h1><span class="row"><button type="button" class="open-password">Change password</button><button type="button" class="logout">Logout</button></span></header>
     <form id="channel-form" class="row">
       <label>Channel <input name="channel" placeholder="@handle or channel link"></label>
       <button>Save</button>

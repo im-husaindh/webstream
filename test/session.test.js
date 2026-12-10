@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEnv, call, addPerson, OWNER } from './helpers.js';
+import { makeEnv, call, addPerson, OWNER, PASSWORD } from './helpers.js';
 
 const ID = '40917263';
-const login = (env, id = ID, opts = {}) => call(env, 'POST', '/api/login', { body: { id }, ...opts });
+const login = (env, id = ID, opts = {}) => call(env, 'POST', '/api/login', { body: { id, password: PASSWORD }, ...opts });
 const state = (env, cookie) => call(env, 'GET', '/api/state', { cookie });
 async function setup(t) {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000_000 });
-  const env = makeEnv();
+  const env = await makeEnv();
   await addPerson(env, { id: ID, name: 'Sam' });
   return env;
 }
@@ -17,7 +17,7 @@ test('valid ID signs in with a safe cookie and no raw token stored', async (t) =
   const env = await setup(t);
   const r = await login(env);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.data, { role: 'audience', name: 'Sam' });
+  assert.deepEqual(r.data, { role: 'audience', name: 'Sam', defaultPassword: false });
   assert.match(r.setCookie, /HttpOnly/);
   assert.match(r.setCookie, /SameSite=Strict/);
   const row = await env.DB.prepare('SELECT token_hash FROM session').first();
@@ -25,7 +25,7 @@ test('valid ID signs in with a safe cookie and no raw token stored', async (t) =
 });
 
 test('owner signs in as admin without a person row', async () => {
-  const r = await login(makeEnv(), OWNER);
+  const r = await login(await makeEnv(), OWNER);
   assert.equal(r.status, 200);
   assert.equal(r.data.role, 'admin');
 });
@@ -69,7 +69,7 @@ test('silence alone does not log out', async (t) => {
   wait(t, 91_000);
   const r = await state(env, first.cookie);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.data, { role: 'audience', name: 'Sam', id: ID, live: null });
+  assert.deepEqual(r.data, { role: 'audience', name: 'Sam', id: ID, defaultPassword: false, live: null });
 });
 
 test('logout frees the ID', async (t) => {
@@ -119,14 +119,14 @@ test('parallel guessing cannot pass the limit', async (t) => {
 });
 
 test('bad bodies are 400 and a numeric id is refused', async () => {
-  const env = makeEnv();
+  const env = await makeEnv();
   for (const raw of ['{', 'null', '[]'])
     assert.equal((await call(env, 'POST', '/api/login', { raw })).status, 400);
   assert.equal((await call(env, 'POST', '/api/login', { body: { id: Number(OWNER) } })).status, 401);
 });
 
 test('cross-site and non-JSON writes are refused', async () => {
-  const env = makeEnv();
+  const env = await makeEnv();
   assert.equal((await login(env, OWNER, { origin: 'https://evil.example' })).status, 403);
   assert.equal((await login(env, OWNER, { origin: '' })).status, 403);
   assert.equal((await login(env, OWNER, { type: 'text/plain' })).status, 415);

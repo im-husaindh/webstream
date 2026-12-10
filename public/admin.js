@@ -64,9 +64,14 @@ function renderPeople() {
         if (confirm(`Delete ${person.name} (${person.id})?`)) act('DELETE', `/api/admin/people/${person.id}`);
       }),
     );
+    const resetPassword = element('button', 'Reset password', () => {
+      if (confirm(`Reset the password of ${person.name} to their ITS ID? They will be signed out and can sign in with their ITS ID again.`)) {
+        act('POST', `/api/admin/people/${person.id}/reset-password`);
+      }
+    });
     const signOut = element('button', 'Sign out', () => act('DELETE', `/api/admin/session/${person.id}`));
     signOut.disabled = !person.signedIn;
-    actions.append(signOut);
+    actions.append(resetPassword, signOut);
     row.append(actions);
     return row;
   });
