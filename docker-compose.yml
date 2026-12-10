@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./.dev.vars:/app/.dev.vars:ro
+      - data:/app/.wrangler
+    restart: unless-stopped
+volumes:
+  data:

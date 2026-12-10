@@ -2,6 +2,8 @@
 # The Cloudflare route in the README is still the free hosted option.
 FROM node:22-slim
 WORKDIR /app
+# wrangler's runtime refuses to start without CA certificates, which the slim image lacks.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 ENV WRANGLER_SEND_METRICS=false
 COPY package.json package-lock.json ./
 RUN npm ci
