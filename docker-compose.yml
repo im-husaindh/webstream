@@ -7,5 +7,11 @@ services:
       - ./.dev.vars:/app/.dev.vars:ro
       - data:/app/.wrangler
     restart: unless-stopped
+    networks:
+      edge:
+        aliases: [webstream] # the tunnel reaches this app at http://webstream:8787
 volumes:
   data:
+networks:
+  edge:
+    external: true
