@@ -17,8 +17,8 @@ export function makeD1() {
 export const OWNER = '90317264';
 export const makeEnv = () => ({ DB: makeD1(), ADMIN_ID: OWNER, YOUTUBE_API_KEY: 'k' });
 
-export async function call(env, method, path, { body, raw, cookie, ip = '1.1.1.1', origin = 'http://localhost', type = 'application/json' } = {}) {
-  const headers = { 'CF-Connecting-IP': ip };
+export async function call(env, method, path, { body, raw, cookie, ip = '1.1.1.1', ipHeader = 'CF-Connecting-IP', origin = 'http://localhost', type = 'application/json' } = {}) {
+  const headers = { [ipHeader]: ip };
   if (cookie) headers.Cookie = cookie;
   if (method !== 'GET') {
     if (origin) headers.Origin = origin;

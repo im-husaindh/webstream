@@ -140,3 +140,11 @@ test('IPv6 guesses are limited by /64, not by full address', async (t) => {
   assert.equal((await login(env, '66612345', { ip: '2001:db8:0:1::99' })).status, 429);
   assert.equal((await login(env, ID, { ip: '2001:db8:0:2::1' })).status, 200);
 });
+
+test('behind Tailscale Funnel the visitor address comes from X-Forwarded-For', async (t) => {
+  const env = await setup(t);
+  const funnel = (id, ip) => login(env, id, { ip, ipHeader: 'X-Forwarded-For' });
+  for (let i = 0; i < 5; i++) assert.equal((await funnel('66612345', '3.3.3.3')).status, 401);
+  assert.equal((await funnel(ID, '3.3.3.3')).status, 429);
+  assert.equal((await funnel(ID, '4.4.4.4')).status, 200);
+});

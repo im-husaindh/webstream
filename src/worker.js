@@ -72,7 +72,7 @@ function limitKey(ip) {
 async function login(request, env) {
   const { id } = await body(request);
   const now = Date.now();
-  const ip = limitKey(request.headers.get('CF-Connecting-IP') ?? 'local');
+  const ip = limitKey(request.headers.get('CF-Connecting-IP') ?? request.headers.get('X-Forwarded-For')?.split(',')[0].trim() ?? 'local');
   // Count the try before checking the ID, so parallel guesses cannot slip past the limit.
   const { failures } = await one(env, `
     INSERT INTO login_attempt (ip, failures, window_start) VALUES (?1, 1, ?2)

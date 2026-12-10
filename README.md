@@ -70,7 +70,13 @@ docker build -t webstream .
 docker run -p 8787:8787 -v "${PWD}/.dev.vars:/app/.dev.vars:ro" -v webstream-data:/app/.wrangler webstream
 ```
 
-Open http://localhost:8787. The `webstream-data` volume keeps your people and settings when the container is replaced. This runs the local test runtime, so phones and TVs on your network still need HTTPS in front of it.
+Open http://localhost:8787. The `webstream-data` volume keeps your people and settings when the container is replaced. The container only listens on the machine itself (`127.0.0.1`), so put HTTPS in front of it with Tailscale Funnel, which also gives phones and TVs a public address:
+
+```
+tailscale funnel --bg 8787
+```
+
+Funnel must be enabled once in your Tailscale admin console. The app reads each visitor's address from the `X-Forwarded-For` header Funnel sets, for the sign-in limit.
 
 ## 4. First use
 
