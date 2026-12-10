@@ -1,0 +1,33 @@
+# Netdata: live graphs of this server (CPU, memory, disk, network, every container).
+# It shares the host's network so it sees the real network cards, so it is told to listen on this machine only
+# (netdata.conf). `tailscale serve --https=19999 --bg 19999` shows it to your own Tailscale devices.
+services:
+  netdata:
+    image: netdata/netdata:stable
+    pid: host
+    network_mode: host
+    restart: unless-stopped
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    environment:
+      - PGID=985 # the host's docker group, so Netdata can read container names (getent group docker)
+      - DO_NOT_TRACK=1
+    volumes:
+      - ./netdata.conf:/etc/netdata/netdata.conf:ro
+      - netdatalib:/var/lib/netdata
+      - netdatacache:/var/cache/netdata
+      - /:/host/root:ro,rslave
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /var/log:/host/var/log:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+volumes:
+  netdatalib:
+  netdatacache:
