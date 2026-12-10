@@ -108,7 +108,7 @@ webStream/
 
 ### 6.2 One instance per ITS ID
 
-**Rule (proposed): a second login is refused while the first is active.** The second person sees "This ITS ID is already in use."
+**Rule: a second login is not silent.** When the ITS ID is already signed in elsewhere and the password is right, the second device is asked "This ITS ID is signed in on another device. Sign it out there and continue here?". Yes signs the first device out (its next check-in, within 30 seconds, sends it to the sign-in screen) and signs the second one in. No leaves everything as it was. Sign-in without that confirmation still gets 409 "This ITS ID is already in use." and a wrong password never signs anyone out.
 
 - The `session` table has the user as its primary key, so the database allows only one session per ITS ID.
 - Login claims the slot in a single statement, so two simultaneous logins cannot both win:
@@ -240,7 +240,7 @@ All bodies are JSON. State-changing requests must send `Content-Type: applicatio
 
 | Method and path | Who | Purpose | Notable responses |
 |---|---|---|---|
-| `POST /api/login` `{id, password}` | anyone | Start a session, returns role and `defaultPassword` | 401 ITS ID or password wrong, 409 in use, 429 too many tries |
+| `POST /api/login` `{id, password, takeOver?}` | anyone | Start a session, returns role and `defaultPassword` | 401 ITS ID or password wrong, 409 in use, 429 too many tries |
 | `POST /api/password` `{current, next}` | signed in | Choose a password | 204, 400 weak or same, 401 current wrong, 429 |
 | `POST /api/admin/people/:id/reset-password` | admin | Back to the ITS ID, sign the person out | 204, 400 yourself, 404 |
 | `POST /api/logout` | signed in | End session | 204 |
@@ -315,7 +315,7 @@ npx wrangler deploy
 ## 13. Done means
 
 1. A valid audience ITS ID signs in and sees the live stream; an invalid one does not.
-2. A second device using the same ITS ID is refused while the first is active, and can sign in after logout.
+2. A second device using the same ITS ID is asked first; if it confirms, the first device is signed out and the second signed in, and a wrong password signs nobody out.
 3. Two simultaneous logins on one ITS ID: exactly one succeeds.
 4. Any admin can add a person with a chosen ITS ID, rename, change ITS ID or role, disable and delete; a removed viewer loses the player within 30 seconds. A duplicate or obvious ITS ID is refused.
    Admins see every current viewer in "Watching now", and a viewer who logs out leaves the list at the next refresh.
@@ -338,7 +338,7 @@ Each has a default that will be used unless you change it.
 | # | Question | Default |
 |---|---|---|
 | 1 | The source cannot be hidden from DevTools (§2). Accept click-blocking only, including the policy risk? | Yes, sandboxed embed |
-| 2 | Second login on one ITS ID: refuse it, or kick the first one out? | Refuse |
+| 2 | Second login on one ITS ID: refuse it, or kick the first one out? | Ask the second device; sign the first out only if it confirms |
 | 3 | Is Cloudflare acceptable as the free host? | Yes |
 | 4 | One channel on air at a time? | Yes |
 | 5 | Is TV viewing through mirroring, browser casting or the TV's browser enough, without our own Chromecast button? | Yes |

@@ -49,6 +49,20 @@ test('second device is refused; same device is accepted', async (t) => {
   assert.equal((await login(env, ID, { cookie: first.cookie })).status, 200);
 });
 
+test('signing the other device out: only with the right password and only when asked', async (t) => {
+  const env = await setup(t);
+  const first = await login(env);
+  const wrong = await call(env, 'POST', '/api/login', { body: { id: ID, password: 'nope', takeOver: true } });
+  assert.equal(wrong.status, 401);
+  assert.equal((await state(env, first.cookie)).status, 200, 'a wrong password kicks nobody');
+
+  const second = await call(env, 'POST', '/api/login', { body: { id: ID, password: PASSWORD, takeOver: true } });
+  assert.equal(second.status, 200);
+  assert.equal((await state(env, first.cookie)).status, 401, 'the first device is signed out');
+  assert.equal((await state(env, second.cookie)).status, 200);
+  assert.equal((await login(env)).status, 409, 'and the new one is now the one in use');
+});
+
 test('simultaneous logins: exactly one wins', async (t) => {
   const env = await setup(t);
   const results = await Promise.all([login(env), login(env)]);

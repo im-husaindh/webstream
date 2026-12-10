@@ -109,7 +109,7 @@ async function countTry(env, ip) {
 const forgiveTry = (env, ip) => run(env, 'UPDATE login_attempt SET failures = failures - 1 WHERE ip = ?1', ip);
 
 async function login(request, env) {
-  const { id, password } = await body(request);
+  const { id, password, takeOver } = await body(request);
   const now = Date.now();
   const ip = clientIp(request);
   await countTry(env, ip);
@@ -125,8 +125,8 @@ async function login(request, env) {
   const claimed = await run(env, `
     INSERT INTO session (user_id, token_hash, last_seen) VALUES (?1, ?2, ?3)
     ON CONFLICT(user_id) DO UPDATE SET token_hash = ?2, last_seen = ?3
-    WHERE session.last_seen < ?4 OR session.token_hash = ?5`,
-    id, await sha256(token), now, now - SILENCE_MS, oldHash);
+    WHERE ?6 = 1 OR session.last_seen < ?4 OR session.token_hash = ?5`,
+    id, await sha256(token), now, now - SILENCE_MS, oldHash, takeOver === true ? 1 : 0); // takeOver: they confirmed, and the password was right
   if (!claimed.meta.changes) throw new HttpError(409, 'This ITS ID is already in use.');
   if (oldHash) await run(env, 'DELETE FROM session WHERE token_hash = ?1', oldHash);
 

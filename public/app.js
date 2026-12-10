@@ -96,7 +96,14 @@ function start() {
     event.preventDefault();
     $('#login-error').textContent = '';
     try {
-      await api('POST', '/api/login', { id: $('#login-id').value, password: $('#login-password').value });
+      const credentials = { id: $('#login-id').value, password: $('#login-password').value };
+      try {
+        await api('POST', '/api/login', credentials);
+      } catch (error) {
+        // 409 only comes after the password was right: ask, then send the same sign-in again with the answer.
+        if (error.status !== 409 || !confirm('This ITS ID is signed in on another device. Sign it out there and continue here?')) throw error;
+        await api('POST', '/api/login', { ...credentials, takeOver: true });
+      }
       await checkIn();
     } catch (error) {
       $('#login-error').textContent = error.message;
