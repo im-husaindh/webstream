@@ -45,7 +45,7 @@ test('second device is refused; same device is accepted', async (t) => {
   const first = await login(env);
   const second = await login(env);
   assert.equal(second.status, 409);
-  assert.equal(second.data.error, 'This ID is already in use.');
+  assert.equal(second.data.error, 'This ITS ID is already in use.');
   assert.equal((await login(env, ID, { cookie: first.cookie })).status, 200);
 });
 
@@ -69,7 +69,7 @@ test('silence alone does not log out', async (t) => {
   wait(t, 91_000);
   const r = await state(env, first.cookie);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.data, { role: 'audience', name: 'Sam', live: null });
+  assert.deepEqual(r.data, { role: 'audience', name: 'Sam', id: ID, live: null });
 });
 
 test('logout frees the ID', async (t) => {

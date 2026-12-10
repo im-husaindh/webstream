@@ -7,7 +7,7 @@
 
 ## 1. Purpose
 
-A small web app that shows the current YouTube live stream of a chosen channel to a closed, invited audience. Admins decide who can watch and what is on. Each person gets in with their own 8-digit ID.
+A small web app that shows the current YouTube live stream of a chosen channel to a closed, invited audience. Admins decide who can watch and what is on. Each person gets in with their own 8-digit ITS ID.
 
 ## 2. Read this first: one requirement cannot be fully met
 
@@ -30,8 +30,8 @@ If the source really must stay secret, YouTube cannot be the source. That means 
 
 **Goals**
 1. Show the live stream of a configured YouTube channel, if one is on air.
-2. Two roles, admin and audience. Every person has their own defined 8-digit ID.
-3. Only one active instance per ID.
+2. Two roles, admin and audience. Every person has their own defined 8-digit ITS ID.
+3. Only one active instance per ITS ID.
 4. Admins (there can be several) can add, update and delete people, control the stream and see who is watching right now.
 5. Free to host, easy to run locally, minimal footprint.
 6. The audience can watch on computers, tablets and phones, and put it on a TV where their devices allow.
@@ -42,7 +42,7 @@ If the source really must stay secret, YouTube cannot be the source. That means 
 - Self sign-up, passwords, email
 - Re-streaming or downloading YouTube video
 
-**It has failed if** someone without a valid ID can watch, two devices can watch on one ID, or running it costs money.
+**It has failed if** someone without a valid ITS ID can watch, two devices can watch on one ITS ID, or running it costs money.
 
 ## 4. Approaches considered
 
@@ -94,19 +94,19 @@ webStream/
 
 ## 6. Access and sessions
 
-### 6.1 IDs and roles
-- Every person has one 8-digit ID, **defined by an admin** when the person is added. It must be unique and is stored as text so leading zeros survive.
-- Obvious IDs are refused: one repeated digit (`11111111`) and straight runs (`12345678`, `87654321`).
+### 6.1 ITS IDs and roles
+- Every person has one 8-digit ITS ID, **defined by an admin** when the person is added. It must be unique and is stored as text so leading zeros survive.
+- Obvious ITS IDs are refused: one repeated digit (`11111111`) and straight runs (`12345678`, `87654321`).
 - A person is either `admin` or `audience`. There can be any number of admins, and any admin can manage everyone, including other admins.
 - **Owner admin:** the server secret `ADMIN_ID` is always an admin. It creates the first accounts and cannot be edited or deleted in the app, so you can never be locked out.
-- An admin cannot delete, disable, demote or change the ID of their own account.
-- Each person has a **name, ID and mobile number**, all required. A mobile number is 7 to 15 digits with an optional leading `+`; spaces and dashes are removed on save. Two people may share a number. It is contact information only: not used to sign in, and no SMS is sent.
+- An admin cannot delete, disable, demote or change the ITS ID of their own account.
+- Each person has a **name, ITS ID and mobile number**, all required. A mobile number is 7 to 15 digits with an optional leading `+`; spaces and dashes are removed on save. Two people may share a number. It is contact information only: not used to sign in, and no SMS is sent.
 
-### 6.2 One instance per ID
+### 6.2 One instance per ITS ID
 
-**Rule (proposed): a second login is refused while the first is active.** The second person sees "This ID is already in use."
+**Rule (proposed): a second login is refused while the first is active.** The second person sees "This ITS ID is already in use."
 
-- The `session` table has the user as its primary key, so the database allows only one session per ID.
+- The `session` table has the user as its primary key, so the database allows only one session per ITS ID.
 - Login claims the slot in a single statement, so two simultaneous logins cannot both win:
 
 ```sql
@@ -115,13 +115,13 @@ ON CONFLICT(user_id) DO UPDATE SET token_hash = ?2, last_seen = ?3
 WHERE session.last_seen < ?4;   -- ?4 = now - 90s; 0 rows changed means "in use"
 ```
 
-- The open page checks in every 30 seconds. After 90 seconds of silence another device may claim the ID.
-- Silence alone does not log you out: if nobody else claimed the ID, your next check-in is accepted.
+- The open page checks in every 30 seconds. After 90 seconds of silence another device may claim the ITS ID.
+- Silence alone does not log you out: if nobody else claimed the ITS ID, your next check-in is accepted.
 - Reloading, or reopening in the same browser, keeps your session.
 - A second tab in the same browser is blocked with the browser's Web Locks API. This is a convenience check and a determined user can bypass it.
-- Logout frees the ID at once. An admin can force-disconnect anyone.
+- Logout frees the ITS ID at once. An admin can force-disconnect anyone.
 - If an admin's browser is lost, they wait 90 seconds and sign in again.
-- The one-instance rule applies to admins too: two admins can work at once, but not on the same ID.
+- The one-instance rule applies to admins too: two admins can work at once, but not on the same ITS ID.
 
 ### 6.3 Cookie
 Random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie, `Secure` over HTTPS. Only its SHA-256 hash is stored.
@@ -131,7 +131,7 @@ Random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie, `Secure` over H
 ```
 LOGIN                    VIEWER
 +------------------+     +-------------------------+
-|  Enter your ID   |     | Title            Logout |
+| Enter your ITS ID|     | Title  ITS ID  Sign out |
 |  [ _ _ _ _ _ _ ] |     | +---------------------+ |
 |     [ Enter ]    |     | |     live player     | |
 |                  |     | +---------------------+ |
@@ -150,7 +150,7 @@ ADMIN
 +------------------------------------------------------------------------+
 | People   Search [                    ]                         [ Add ] |
 |                                                                        |
-|  Name ^   ID        Mobile        Role      Status     Actions         |
+|  Name ^   ITS ID        Mobile        Role      Status     Actions         |
 |  Priya    58203914  +919812345678 admin     online     Edit  Delete    |
 |  Sam      40917263  +919876543210 audience  watching   Edit  Delete    |
 +------------------------------------------------------------------------+
@@ -159,12 +159,12 @@ ADMIN
 **Audience:** sign in, watch if live, otherwise see a waiting message that updates by itself.
 
 **Admin**
-- Watching now: a count and list (name, ID and mobile) of audience members currently on the live player, refreshed every 30 seconds.
+- Watching now: a count and list (name, ITS ID and mobile) of audience members currently on the live player, refreshed every 30 seconds.
 - People table, with full create, read, update and delete:
-  - Columns: name, ID, mobile, role, status (watching, online, offline, disabled), actions.
-  - **Search:** one box that filters as you type on name, ID or mobile.
+  - Columns: name, ITS ID, mobile, role, status (watching, online, offline, disabled), actions.
+  - **Search:** one box that filters as you type on name, ITS ID or mobile.
   - **Sort:** click any column header; click again to reverse. Default is name, A to Z.
-  - **Add / Edit:** a form for name, ID, mobile, role and enabled. Errors (ID taken, bad number) show on the form.
+  - **Add / Edit:** a form for name, ITS ID, mobile, role and enabled. Errors (ITS ID taken, bad number) show on the form.
   - **Delete:** asks for confirmation first. **Sign out** is on every row and is active when the person is signed in, even if their page is currently silent. They can sign in again; disable them to keep them out.
   - Plain HTML table and `<dialog>`, no grid library. Search and sort run in the browser, which is comfortable up to a few thousand people; there are no pages.
   - On narrow screens the table scrolls sideways.
@@ -172,7 +172,7 @@ ADMIN
 
 **What "watching" means:** an audience member who checked in within the last 90 seconds while the stream is live and broadcasting is on. Someone who closes the tab can stay listed for up to 90 seconds (logout removes them at once). The app cannot tell if their video is paused, muted or in a background tab. Admins previewing the stream are not counted. With nothing on air the list is empty; "online" in the people list still shows who is waiting.
 
-Deleting or disabling a person, or changing their ID, ends their session; a viewer is removed at the next check-in (within 30 seconds). A role change applies on the person's next request.
+Deleting or disabling a person, or changing their ITS ID, ends their session; a viewer is removed at the next check-in (within 30 seconds). A role change applies on the person's next request.
 
 ### 7.1 Devices and casting
 
@@ -191,10 +191,10 @@ Deleting or disabling a person, or changing their ID, ends their session; a view
 |---|---|---|
 | Screen mirroring | AirPlay on Apple devices, Smart View or "Cast screen" on Android | The device stays in control, so stream changes and admin removal still apply |
 | Browser casting | Chrome or Edge on a computer: menu, then "Cast" | Casts the tab; same control as above |
-| TV's own web browser | Open the page on the TV and sign in with the ID | TV counts as the one instance, so log out elsewhere first |
+| TV's own web browser | Open the page on the TV and sign in with the ITS ID | TV counts as the one instance, so log out elsewhere first |
 | Cast button in the YouTube player | Shown by YouTube on some devices | We allow it but cannot promise it appears. **Untested.** The TV may then play straight from YouTube, so it may not follow stream changes or removal until casting is restarted |
 
-The page shows a short "Watch on TV" help panel listing these steps.
+The audience screen shows no TV instructions; these steps are in the README.
 
 **Not building:** our own Chromecast button. It needs a custom TV receiver app and a paid developer registration (a one-time $5), and the TV would play outside the app's control.
 
@@ -236,12 +236,12 @@ All bodies are JSON. State-changing requests must send `Content-Type: applicatio
 
 | Method and path | Who | Purpose | Notable responses |
 |---|---|---|---|
-| `POST /api/login` `{id}` | anyone | Start a session, returns role | 401 bad ID, 409 in use, 429 too many tries |
+| `POST /api/login` `{id}` | anyone | Start a session, returns role | 401 bad ITS ID, 409 in use, 429 too many tries |
 | `POST /api/logout` | signed in | End session | 204 |
 | `GET /api/state` | signed in | Check-in and current stream: `{role, live: {videoId, title} \| null}` | 401 session ended |
 | `GET /api/admin/people` | admin | List with mobile, role and status | |
-| `POST /api/admin/people` `{id, name, mobile, role}` | admin | Add | 400 invalid ID or mobile, 409 ID taken |
-| `PATCH /api/admin/people/:id` `{name?, mobile?, role?, enabled?, newId?}` | admin | Update | 400, 404, 409 ID taken |
+| `POST /api/admin/people` `{id, name, mobile, role}` | admin | Add | 400 invalid ITS ID or mobile, 409 ITS ID taken |
+| `PATCH /api/admin/people/:id` `{name?, mobile?, role?, enabled?, newId?}` | admin | Update | 400, 404, 409 ITS ID taken |
 | `DELETE /api/admin/people/:id` | admin | Delete | 204, 404 |
 | `DELETE /api/admin/session/:id` | admin | Force-disconnect | 204 |
 | `GET /api/admin/stream` | admin | Settings and detection status, including errors | |
@@ -266,9 +266,9 @@ login_attempt (ip TEXT PRIMARY KEY, failures INTEGER NOT NULL, window_start INTE
 
 | Threat | Control |
 |---|---|
-| Guessing IDs | 5 failures per IP (IPv6: per /64) per 15 minutes, same error for unknown and disabled IDs, obvious IDs refused |
-| Shared or leaked ID | One active instance; an admin can disable it or change it |
-| Stolen cookie | `HttpOnly`, `Secure`, token hashed at rest, ends on logout, delete or ID change |
+| Guessing ITS IDs | 5 failures per IP (IPv6: per /64) per 15 minutes, same error for unknown and disabled ITS IDs, obvious ITS IDs refused |
+| Shared or leaked ITS ID | One active instance; an admin can disable it or change it |
+| Stolen cookie | `HttpOnly`, `Secure`, token hashed at rest, ends on logout, delete or ITS ID change |
 | Cross-site requests | `SameSite=Strict` plus `Origin` check |
 | Script injection via names or video titles | Rendered with `textContent` only; strict Content-Security-Policy |
 | Exposure of mobile numbers | Returned only by admin endpoints, never to the audience or into logs |
@@ -276,7 +276,7 @@ login_attempt (ip TEXT PRIMARY KEY, failures INTEGER NOT NULL, window_start INTE
 
 **Personal data:** mobile numbers are stored readable. Collect them with the person's consent, and delete people who no longer need access; deleting removes their number.
 
-**Accepted risk:** an 8-digit ID is a single weak factor, including for admins, and hand-picked IDs (birthdays, phone numbers) are easier to guess than random ones. Every extra admin ID is another way in. Per-IP limits slow one attacker but not a distributed one. IDs are stored readable so admins can look them up and re-share them. If this matters later, add a password for admins only.
+**Accepted risk:** an 8-digit ITS ID is a single weak factor, including for admins, and hand-picked ITS IDs (birthdays, phone numbers) are easier to guess than random ones. Every extra admin ITS ID is another way in. Per-IP limits slow one attacker but not a distributed one. ITS IDs are stored readable so admins can look them up and re-share them. If this matters later, add a password for admins only.
 
 ## 12. Running and hosting
 
@@ -307,20 +307,20 @@ npx wrangler deploy
 
 ## 13. Done means
 
-1. A valid audience ID signs in and sees the live stream; an invalid one does not.
-2. A second device using the same ID is refused while the first is active, and can sign in after logout.
-3. Two simultaneous logins on one ID: exactly one succeeds.
-4. Any admin can add a person with a chosen ID, rename, change ID or role, disable and delete; a removed viewer loses the player within 30 seconds. A duplicate or obvious ID is refused.
+1. A valid audience ITS ID signs in and sees the live stream; an invalid one does not.
+2. A second device using the same ITS ID is refused while the first is active, and can sign in after logout.
+3. Two simultaneous logins on one ITS ID: exactly one succeeds.
+4. Any admin can add a person with a chosen ITS ID, rename, change ITS ID or role, disable and delete; a removed viewer loses the player within 30 seconds. A duplicate or obvious ITS ID is refused.
    Admins see every current viewer in "Watching now", and a viewer who logs out leaves the list at the next refresh.
 5. Turning broadcasting off removes the player for the audience.
 6. With no stream on air, viewers see the waiting message, and the player appears when one starts.
 7. Audience requests to `/api/admin/*` are refused.
-8. The sixth wrong ID within 15 minutes gets 429.
+8. The sixth wrong ITS ID within 15 minutes gets 429.
 9. The audience player shows no YouTube title, logo or controls while playing, and cannot be clicked through to YouTube.
 10. The same code runs locally and on Cloudflare.
 11. When a live ends and a new one starts, open audience pages switch to it without a reload, including when an override URL was set.
 12. The login and viewer screens are usable on a phone, tablet and computer, in portrait and landscape, and the stream can be mirrored or cast to a TV.
-13. The people table can be searched by name, ID or mobile and sorted by any column, and add, edit and delete all work from it.
+13. The people table can be searched by name, ITS ID or mobile and sorted by any column, and add, edit and delete all work from it.
 14. A second admin added in the app can sign in and manage people; no admin can remove their own access, and the owner admin cannot be edited.
 
 ## 14. Decisions needed from you
@@ -330,7 +330,7 @@ Each has a default that will be used unless you change it.
 | # | Question | Default |
 |---|---|---|
 | 1 | The source cannot be hidden from DevTools (§2). Accept click-blocking only, including the policy risk? | Yes, sandboxed embed |
-| 2 | Second login on one ID: refuse it, or kick the first one out? | Refuse |
+| 2 | Second login on one ITS ID: refuse it, or kick the first one out? | Refuse |
 | 3 | Is Cloudflare acceptable as the free host? | Yes |
 | 4 | One channel on air at a time? | Yes |
 | 5 | Is TV viewing through mirroring, browser casting or the TV's browser enough, without our own Chromecast button? | Yes |

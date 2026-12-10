@@ -30,9 +30,8 @@ body:has(#viewer:not([hidden])) { color-scheme: dark; background: #0b0b0d; color
 #viewer { width: min(100%, 72rem, (100dvh - 9rem) * 16 / 9); min-width: min(100%, 20rem); margin: 0 auto; }
 #viewer header { margin-bottom: .75rem; }
 #viewer h1 { margin: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#viewer-id { margin-left: auto; color: #b9b9c0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #viewer .logout { background: none; border: 1px solid #ffffff3d; border-radius: 999px; color: inherit; padding-inline: 1.1rem; white-space: nowrap; cursor: pointer; }
-.tv { margin-top: 1rem; color: #b9b9c0; }
-.tv summary { cursor: pointer; min-height: 2.75rem; align-content: center; }
 
 .player { position: relative; width: 100%; aspect-ratio: 16 / 9; container-type: size; background: #000; border-radius: .75rem;
   overflow: hidden; display: grid; place-items: center; color: #fff; user-select: none; -webkit-tap-highlight-color: transparent; }

@@ -1,6 +1,6 @@
 # webStream
 
-Shows a YouTube channel's live stream to an invited audience who sign in with an 8-digit ID. Admins manage people and the stream. Design: [docs/DESIGN.md](docs/DESIGN.md).
+Shows a YouTube channel's live stream to an invited audience who sign in with an 8-digit ITS ID. Admins manage people and the stream. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## 1. Get a YouTube API key (free)
 
@@ -58,12 +58,26 @@ npx wrangler secret put YOUTUBE_API_KEY
 npx wrangler deploy
 ```
 
+## Run with Docker (instead of 2 and 3)
+
+Needs `.dev.vars` filled in as in step 2.
+
+```
+docker build -t webstream .
+```
+
+```
+docker run -p 8787:8787 -v "${PWD}/.dev.vars:/app/.dev.vars:ro" -v webstream-data:/app/.wrangler webstream
+```
+
+Open http://localhost:8787. The `webstream-data` volume keeps your people and settings when the container is replaced. This runs the local test runtime, so phones and TVs on your network still need HTTPS in front of it.
+
 ## 4. First use
 
 1. Sign in with your `ADMIN_ID` (the owner admin).
 2. Save the channel's `@handle` or link under **Channel**.
-3. Add people. Each needs a name, an 8-digit ID and a mobile number.
-4. Share the page address and each person's ID with them.
+3. Add people. Each needs a name, an 8-digit ITS ID and a mobile number.
+4. Share the page address and each person's ITS ID with them.
 
 If a live stream is not picked up (unlisted streams never are), paste its link under **Override URL**.
 

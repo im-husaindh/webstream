@@ -12,7 +12,7 @@
 
   <section id="login" hidden>
     <form id="login-form">
-      <label for="login-id">Enter your ID</label>
+      <label for="login-id">Enter your ITS ID</label>
       <input id="login-id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" required>
       <button>Enter</button>
       <p id="login-error" class="error" role="alert"></p>
@@ -20,19 +20,9 @@
   </section>
 
   <section id="viewer" hidden>
-    <header><h1 id="live-title">webStream</h1><button type="button" class="logout">Sign out</button></header>
+    <header><h1 id="live-title">webStream</h1><span id="viewer-id"></span><button type="button" class="logout">Sign out</button></header>
 
     <div id="viewer-player"></div>
-
-    <details class="tv">
-      <summary>Watch on TV</summary>
-      <ul>
-        <li>Apple devices: use AirPlay screen mirroring.</li>
-        <li>Android: use Smart View or "Cast screen".</li>
-        <li>Computer: in Chrome or Edge, open the menu and choose "Cast".</li>
-        <li>Smart TV: open this page in the TV's browser. Sign out here first.</li>
-      </ul>
-    </details>
   </section>
 
   <section id="admin" hidden>
@@ -62,7 +52,7 @@
       <table>
         <thead><tr>
           <th data-key="name"><button type="button">Name</button></th>
-          <th data-key="id"><button type="button">ID</button></th>
+          <th data-key="id"><button type="button">ITS ID</button></th>
           <th data-key="mobile"><button type="button">Mobile</button></th>
           <th data-key="role"><button type="button">Role</button></th>
           <th data-key="status"><button type="button">Status</button></th>
@@ -76,7 +66,7 @@
       <form id="person-form">
         <h2 id="person-heading"></h2>
         <label>Name <input name="name" maxlength="80" required></label>
-        <label>ID (8 digits) <input name="id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required></label>
+        <label>ITS ID (8 digits) <input name="id" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required></label>
         <label>Mobile <input name="mobile" type="tel" required></label>
         <label>Role <select name="role"><option>audience</option><option>admin</option></select></label>
         <label class="check" id="enabled-field"><input type="checkbox" name="enabled"> Enabled</label>

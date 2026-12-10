@@ -1,0 +1,8 @@
+node_modules
+.wrangler
+.git
+.claude
+.superpowers
+.dev.vars
+docs
+test

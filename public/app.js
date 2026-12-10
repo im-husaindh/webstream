@@ -55,6 +55,7 @@ async function checkIn() {
     (await admin).update(state);
   } else {
     show('viewer');
+    $('#viewer-id').textContent = `ITS ID ${state.id}`;
     updatePlayer(state.live);
   }
 }

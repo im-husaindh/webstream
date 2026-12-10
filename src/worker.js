@@ -83,7 +83,7 @@ async function login(request, env) {
   if (failures > LOGIN_TRIES) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
 
   const account = typeof id === 'string' ? await findAccount(env, id) : null;
-  if (!account) throw new HttpError(401, 'That ID is not recognised.');
+  if (!account) throw new HttpError(401, 'That ITS ID is not recognised.');
   await run(env, 'UPDATE login_attempt SET failures = failures - 1 WHERE ip = ?1', ip);
 
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -93,7 +93,7 @@ async function login(request, env) {
     ON CONFLICT(user_id) DO UPDATE SET token_hash = ?2, last_seen = ?3
     WHERE session.last_seen < ?4 OR session.token_hash = ?5`,
     id, await sha256(token), now, now - SILENCE_MS, oldHash);
-  if (!claimed.meta.changes) throw new HttpError(409, 'This ID is already in use.');
+  if (!claimed.meta.changes) throw new HttpError(409, 'This ITS ID is already in use.');
   if (oldHash) await run(env, 'DELETE FROM session WHERE token_hash = ?1', oldHash);
 
   return json({ role: account.role, name: account.name }, 200, { 'Set-Cookie': cookie(request, token, 2_592_000) });
@@ -120,8 +120,8 @@ function checkFields({ name, mobile, role, enabled }) {
   return clean;
 }
 
-const BAD_ID = 'ID must be 8 digits, not a repeated digit or a straight run.';
-const ID_TAKEN = 'That ID is already taken.';
+const BAD_ID = 'ITS ID must be 8 digits, not a repeated digit or a straight run.';
+const ID_TAKEN = 'That ITS ID is already taken.';
 const endSession = (env, id) => run(env, 'DELETE FROM session WHERE user_id = ?1', id);
 
 const readConfig = (env) => one(env, 'SELECT * FROM config WHERE id = 1');
@@ -315,7 +315,7 @@ async function route(request, env) {
   if (method === 'GET' && pathname === '/api/state') {
     const config = await getConfig(env);
     const live = user.role === 'admin' || config.broadcasting ? liveOf(config) : null;
-    return json({ role: user.role, name: user.name, live });
+    return json({ role: user.role, name: user.name, id: user.id, live });
   }
   if (pathname.startsWith('/api/admin/')) {
     if (user.role !== 'admin') throw new HttpError(403, 'Admins only.');
