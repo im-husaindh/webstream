@@ -1,0 +1,17 @@
+# Uptime Kuma: checks your services on a timer and tells you when one stops answering.
+# It joins the `edge` network so it can watch the services directly (http://webstream:8787, http://caddy:8080).
+# Private: `tailscale serve --https=3001 --bg 3001` shows it to your own Tailscale devices only.
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks: [edge]
+    restart: unless-stopped
+volumes:
+  uptime_kuma_data:
+networks:
+  edge:
+    external: true
