@@ -80,16 +80,29 @@ tailscale funnel --bg 8787
 
 Funnel must be enabled once in your Tailscale admin console. The app reads each visitor's address from the `X-Forwarded-For` header Funnel sets, for the sign-in limit.
 
-## Your own domain with Cloudflare Tunnel, and more services later
+## Several services behind one address
 
-One tunnel serves every service on the server, so a new service never needs a router change or a new tunnel.
+Caddy is the parent: it listens on one port (`127.0.0.1:8080`), Tailscale Funnel points at it, and it sends each request to the right service by path. webStream is the default route and stays at the root.
 
 1. Once on the server: `docker network create edge`.
-2. In Cloudflare (Zero Trust, Networks, Tunnels) create a tunnel, copy its token, and save it on the server as `~/apps/edge/.tunnel.env` containing `TUNNEL_TOKEN=...`.
-3. Copy `deploy/edge/docker-compose.yml` to `~/apps/edge/` and run `docker compose up -d` there.
-4. Add a **public hostname** per service in the tunnel, for example `live.example.com` pointing at `http://webstream:8787`.
+2. Copy `deploy/edge/` to `~/apps/edge/` and run `docker compose up -d` there.
+3. Point Funnel at it: `tailscale funnel --bg 8080`.
 
-To add another service later: join its container to the `edge` network (with a network alias as its name), then add one more public hostname in the dashboard pointing at `http://<alias>:<port>`.
+To add another service: put its container on the `edge` network with a network alias, then add a block to `~/apps/edge/caddy/Caddyfile` above the default route and reload:
+
+```
+handle_path /blog/* {
+	reverse_proxy blog:3000
+}
+```
+
+```
+docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+```
+
+The service sees its own paths without the `/blog` prefix, but its links and assets must still work under `/blog`. Give each service its own cookie name, because they share one hostname.
+
+The Docker image starts the app with `CLIENT_IP_HEADER=X-Forwarded-For`, so the sign-in limit counts each visitor separately behind Caddy and Funnel. Only set that where visitors cannot reach the app directly.
 
 ## 4. First use
 

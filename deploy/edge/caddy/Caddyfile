@@ -1,0 +1,19 @@
+{
+	auto_https off # Tailscale Funnel already provides HTTPS
+	servers {
+		# Funnel puts the visitor's address in X-Forwarded-For. Trust it, so the app sees the visitor and not Caddy.
+		trusted_proxies static private_ranges
+	}
+}
+
+:8080 {
+	# Child services: one block each, before the default route. The prefix is removed before forwarding.
+	# handle_path /blog/* {
+	#	reverse_proxy blog:3000
+	# }
+
+	# Everything else is webStream, which must stay at the root.
+	handle {
+		reverse_proxy webstream:8787
+	}
+}

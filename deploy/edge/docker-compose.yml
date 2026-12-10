@@ -1,14 +1,20 @@
-# One Cloudflare Tunnel for every service on this server. Which hostname goes to which service is set in the
-# Cloudflare dashboard (Zero Trust > Networks > Tunnels > webstream > Public hostnames), so adding a service
-# never touches this file: put its container on the `edge` network and add a hostname pointing at http://<container>:<port>.
-# Put the tunnel token in .tunnel.env next to this file:  TUNNEL_TOKEN=...
+# The parent service: Caddy listens on one port and sends each request to the right child by path.
+# Tailscale Funnel points at this port (127.0.0.1:8080). Adding a service never touches this file:
+# put its container on the `edge` network and add a route to the Caddyfile.
 services:
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
-    env_file: .tunnel.env
+  caddy:
+    image: caddy:2
+    ports:
+      - "127.0.0.1:8080:8080" # only this machine (Tailscale Funnel) can reach it
+    volumes:
+      - ./caddy:/etc/caddy:ro # the folder, not the file, so edits are seen on reload
+      - caddy_data:/data
+      - caddy_config:/config
     networks: [edge]
     restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:
 networks:
   edge:
     external: true # created once with: docker network create edge

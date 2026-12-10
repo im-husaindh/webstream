@@ -1,8 +1,7 @@
 services:
   app:
     build: .
-    ports:
-      - "127.0.0.1:8787:8787" # only Tailscale Funnel on this machine may reach it, so X-Forwarded-For can be trusted
+    # No published port: only Caddy, over the edge network, can reach the app, so X-Forwarded-For can be trusted.
     volumes:
       - ./.dev.vars:/app/.dev.vars:ro
       - data:/app/.wrangler

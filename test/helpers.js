@@ -26,8 +26,8 @@ export async function makeEnv() {
   return env;
 }
 
-export async function call(env, method, path, { body, raw, cookie, ip = '1.1.1.1', ipHeader = 'CF-Connecting-IP', origin = 'http://localhost', type = 'application/json' } = {}) {
-  const headers = { [ipHeader]: ip };
+export async function call(env, method, path, { body, raw, cookie, headers: extra = {}, ip = '1.1.1.1', ipHeader = 'CF-Connecting-IP', origin = 'http://localhost', type = 'application/json' } = {}) {
+  const headers = { [ipHeader]: ip, ...extra };
   if (cookie) headers.Cookie = cookie;
   if (method !== 'GET') {
     if (origin) headers.Origin = origin;

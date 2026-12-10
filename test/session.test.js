@@ -157,8 +157,26 @@ test('IPv6 guesses are limited by /64, not by full address', async (t) => {
 
 test('behind Tailscale Funnel the visitor address comes from X-Forwarded-For', async (t) => {
   const env = await setup(t);
+  env.CLIENT_IP_HEADER = 'X-Forwarded-For'; // set by the Docker start command, where CF-Connecting-IP is only the proxy
   const funnel = (id, ip) => login(env, id, { ip, ipHeader: 'X-Forwarded-For' });
   for (let i = 0; i < 5; i++) assert.equal((await funnel('66612345', '3.3.3.3')).status, 401);
   assert.equal((await funnel(ID, '3.3.3.3')).status, 429);
   assert.equal((await funnel(ID, '4.4.4.4')).status, 200);
+});
+
+test('without that setting a forged X-Forwarded-For cannot dodge the limit', async (t) => {
+  const env = await setup(t);
+  const forged = (n) => call(env, 'POST', '/api/login', { body: { id: '66612345', password: 'x' }, ip: '8.8.8.8', headers: { 'X-Forwarded-For': `1.2.3.${n}` } });
+  for (let n = 0; n < 5; n++) assert.equal((await forged(n)).status, 401);
+  assert.equal((await forged(9)).status, 429);
+});
+
+test('with that setting the proxy address in CF-Connecting-IP is ignored', async (t) => {
+  const env = await setup(t);
+  env.CLIENT_IP_HEADER = 'X-Forwarded-For';
+  const guess = (n) => call(env, 'POST', '/api/login', { body: { id: '66612345', password: 'x' }, ip: `172.19.0.${n}`, headers: { 'X-Forwarded-For': '5.5.5.5, 172.19.0.1' } });
+  for (let n = 0; n < 5; n++) assert.equal((await guess(n)).status, 401);
+  assert.equal((await guess(9)).status, 429, 'same visitor, whatever the proxy says');
+  const other = await call(env, 'POST', '/api/login', { body: { id: ID, password: PASSWORD }, ip: '172.19.0.3', headers: { 'X-Forwarded-For': '6.6.6.6' } });
+  assert.equal(other.status, 200, 'another visitor behind the same proxy is not blocked');
 });

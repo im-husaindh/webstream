@@ -11,4 +11,5 @@ COPY . .
 EXPOSE 8787
 # The database lives in /app/.wrangler: mount a volume there to keep people across restarts.
 # schema.sql only creates what is missing, so running it on every start is safe.
-CMD npm run db:local && npx wrangler dev --ip 0.0.0.0 --port 8787
+# Here the app sits behind Caddy and Tailscale Funnel, which pass the visitor's address in X-Forwarded-For.
+CMD npm run db:local && npx wrangler dev --ip 0.0.0.0 --port 8787 --var CLIENT_IP_HEADER:X-Forwarded-For

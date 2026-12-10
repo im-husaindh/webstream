@@ -91,8 +91,12 @@ function limitKey(ip) {
   return groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':');
 }
 
-const clientIp = (request) => limitKey(
-  request.headers.get('CF-Connecting-IP') ?? request.headers.get('X-Forwarded-For')?.split(',')[0].trim() ?? 'local');
+// On Cloudflare, CF-Connecting-IP is the visitor. Behind our own proxies (Docker, Caddy, Tailscale Funnel) it is only
+// the proxy, so CLIENT_IP_HEADER=X-Forwarded-For makes the first address of that header the visitor. Never set it
+// where visitors can reach the app directly, because they could then write that header themselves.
+const clientIp = (request, env) => limitKey((env.CLIENT_IP_HEADER === 'X-Forwarded-For'
+  ? request.headers.get('X-Forwarded-For')?.split(',')[0].trim()
+  : request.headers.get('CF-Connecting-IP')) ?? 'local');
 
 // Count the try before checking the password, so parallel guesses cannot slip past the limit.
 async function countTry(env, ip) {
@@ -111,7 +115,7 @@ const forgiveTry = (env, ip) => run(env, 'UPDATE login_attempt SET failures = fa
 async function login(request, env) {
   const { id, password, takeOver } = await body(request);
   const now = Date.now();
-  const ip = clientIp(request);
+  const ip = clientIp(request, env);
   await countTry(env, ip);
 
   const account = typeof id === 'string' ? await findAccount(env, id) : null;
@@ -135,7 +139,7 @@ async function login(request, env) {
 
 async function changePassword(request, env, user) {
   const { current, next } = await body(request);
-  const ip = clientIp(request);
+  const ip = clientIp(request, env);
   await countTry(env, ip);
   if (!(await checkPassword(env, user.id, current)).ok) throw new HttpError(401, 'Current password is wrong.');
   await forgiveTry(env, ip);
