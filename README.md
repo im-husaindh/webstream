@@ -67,7 +67,7 @@ docker build -t webstream .
 ```
 
 ```
-docker run -p 8787:8787 -v "${PWD}/.dev.vars:/app/.dev.vars:ro" -v webstream-data:/app/.wrangler webstream
+docker run -p 127.0.0.1:8787:8787 -v "${PWD}/.dev.vars:/app/.dev.vars:ro" -v webstream-data:/app/.wrangler webstream
 ```
 
 Open http://localhost:8787. The `webstream-data` volume keeps your people and settings when the container is replaced. The container only listens on the machine itself (`127.0.0.1`), so put HTTPS in front of it with Tailscale Funnel, which also gives phones and TVs a public address:
