@@ -1,0 +1,14 @@
+# Portainer CE: a web screen for the containers on this server.
+# It controls Docker itself (root-level power), so it is never put on the public Funnel address.
+# It listens on this machine only; `tailscale serve --https=9443 --bg 9000` shows it to your own Tailscale devices.
+services:
+  portainer:
+    image: portainer/portainer-ce:lts
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    restart: unless-stopped
+volumes:
+  portainer_data:
